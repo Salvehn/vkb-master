@@ -131,7 +131,16 @@ namespace Rudder
             Point marker;
             if(Timeline)
             {
-                if(samples.Count<1) return;
+                if(samples.Count<1)
+                {
+                    if(!online)
+                    {
+                        double cx=l+w/2,cy=t+h/2;
+                        dc.DrawRoundedRectangle(Ink.B(Ink.Card),Ink.Line(Ink.Grey),new Rect(cx-109,cy-19,218,38),7,7);
+                        Ink.Text(dc,"Нет сигнала с педалей",cx,cy,Ink.Soft,14);
+                    }
+                    return;
+                }
                 var raw=new List<Point>(); var result=new List<Point>();
                 foreach(Sample s in samples)
                 {

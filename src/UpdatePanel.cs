@@ -61,8 +61,8 @@ namespace Rudder
             Box(c,28,234,452,4,Ink.Grey,2);
             updateBar=Box(c,28,234,0,4,Ink.Hot,2);
             transfer=Text(c,"",28,249,453,13,Ink.Soft);
-            Click(c,"Закрыть",26,302,103,42,Dismiss);
-            Click(c,"Релизы ↗",131,302,106,42,delegate{OpenLink(ReleasePlan.Releases+"/latest");},false,true);
+            Click(c,"Закрыть",28,302,103,42,Dismiss);
+            Click(c,ExternalLink("Релизы"),139,302,100,42,delegate{OpenLink(ReleasePlan.Releases+"/latest");},false,true,"Релизы на GitHub");
             updateAction=Click(c,"Проверить",247,302,233,42,UpdateAction,true);
             PaintUpdate();
         }

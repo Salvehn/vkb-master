@@ -12,9 +12,12 @@
           <Border x:Name="fill" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
           <Border x:Name="tint" Background="#16FFFFFF" Opacity="0" CornerRadius="7"/>
           <Border x:Name="ring" CornerRadius="7"/>
-          <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+          <ContentPresenter x:Name="caption" VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
         </Grid>
         <ControlTemplate.Triggers>
+          <Trigger Property="Tag" Value="Primary">
+            <Setter TargetName="fill" Property="BorderThickness" Value="0"/>
+          </Trigger>
           <Trigger Property="Tag" Value="StepLeft">
             <Setter TargetName="fill" Property="BorderThickness" Value="0"/>
             <Setter TargetName="fill" Property="CornerRadius" Value="5,0,0,5"/>
@@ -48,10 +51,37 @@
             </MultiTrigger.Conditions>
             <Setter TargetName="tint" Property="Background" Value="#992938"/>
           </MultiTrigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".42"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter Property="Opacity" Value=".57"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+            <Setter TargetName="tint" Property="Visibility" Value="Hidden"/>
+          </Trigger>
+          <MultiTrigger>
+            <MultiTrigger.Conditions>
+              <Condition Property="Tag" Value="Primary"/>
+              <Condition Property="IsEnabled" Value="False"/>
+            </MultiTrigger.Conditions>
+            <Setter Property="Opacity" Value="1"/>
+            <Setter TargetName="caption" Property="TextElement.Foreground" Value="#9AA6B6"/>
+            <Setter TargetName="fill" Property="Background" Value="#252B34"/>
+            <Setter TargetName="fill" Property="BorderBrush" Value="#333B47"/>
+            <Setter TargetName="fill" Property="BorderThickness" Value="1"/>
+          </MultiTrigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value>
     </Setter>
+  </Style>
+  <Style TargetType="TextBox">
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+      <Border x:Name="field" CornerRadius="7" BorderThickness="{TemplateBinding BorderThickness}"
+              Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="field" Property="BorderBrush" Value="#737B89"/></Trigger>
+        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="field" Property="BorderBrush" Value="#FF884E"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="ComboBoxItem">
     <Setter Property="Foreground" Value="#EDF0F3"/>
@@ -76,15 +106,21 @@
           <ToggleButton.Template>
             <ControlTemplate TargetType="ToggleButton">
               <Border x:Name="box" Background="#242931" BorderThickness="1" BorderBrush="#3A414C" CornerRadius="7">
-                <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,3,14,0" Stroke="#CFD3D9" StrokeThickness="1.6" Data="M0,0 L5,5 10,0"/>
+                <Path x:Name="arrow" Width="12" Height="8" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" RenderTransformOrigin=".5,.5"
+                  Stroke="#CFD3D9" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,1.5 L6,6.5 11,1.5"/>
               </Border>
               <ControlTemplate.Triggers>
                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#737B89"/></Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                  <Setter TargetName="box" Property="BorderBrush" Value="#FF884E"/>
+                  <Setter TargetName="arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter>
+                </Trigger>
               </ControlTemplate.Triggers>
             </ControlTemplate>
           </ToggleButton.Template>
         </ToggleButton>
-        <ContentPresenter IsHitTestVisible="False" VerticalAlignment="Center" Margin="13,0,34,0" Content="{TemplateBinding SelectionBoxItem}"/>
+        <TextBlock IsHitTestVisible="False" VerticalAlignment="Center" Margin="13,0,36,0" TextTrimming="CharacterEllipsis"
+          Text="{Binding SelectionBoxItem,RelativeSource={RelativeSource TemplatedParent}}"/>
         <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
           <Border MinWidth="{TemplateBinding ActualWidth}" BorderThickness="1" BorderBrush="#454D59" Background="#252932" CornerRadius="7" Padding="4" Margin="0,3,0,0">
             <ScrollViewer MaxHeight="270" VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
@@ -102,7 +138,7 @@
     <Setter Property="Template">
       <Setter.Value><ControlTemplate TargetType="Slider">
         <Grid Background="Transparent">
-          <Border VerticalAlignment="Center" Height="4" Background="#404751" CornerRadius="2" Margin="3,0"/>
+          <Border x:Name="rail" VerticalAlignment="Center" Height="4" Background="#404751" CornerRadius="2" Margin="3,0"/>
           <Track Name="PART_Track">
             <Track.DecreaseRepeatButton>
               <RepeatButton Command="Slider.DecreaseLarge">
@@ -142,6 +178,8 @@
           </Track>
         </Grid>
         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="rail" Property="Background" Value="#56616F"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="rail" Property="Background" Value="#738093"/></Trigger>
           <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".4"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value>
@@ -158,8 +196,11 @@
             <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
           </Ellipse>
         </Border>
+        <Border x:Name="outline" CornerRadius="12" Width="42" Height="24" BorderThickness="1" Margin="0,0,-1,0" HorizontalAlignment="Right"/>
       </Grid>
       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="outline" Property="BorderBrush" Value="#738093"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="outline" Property="BorderBrush" Value="#FFAB7B"/></Trigger>
         <Trigger Property="IsChecked" Value="True">
           <Setter TargetName="toggle" Property="Background" Value="#FF884E"/>
           <Trigger.EnterActions><BeginStoryboard><Storyboard>

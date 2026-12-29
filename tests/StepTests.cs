@@ -43,6 +43,26 @@ namespace Rudder
             }
         }
 
+        static Point Center(FrameworkElement element, Panel panel)
+        {
+            return element.TranslatePoint(new Point(element.ActualWidth / 2, element.ActualHeight / 2), panel);
+        }
+
+        static void CheckLabel(Panel panel, Button left, TextBlock value, Button right)
+        {
+            const double tolerance = .6;
+            Point a = Center(left, panel), b = Center(right, panel), c = Center(value, panel);
+            if (value.TextAlignment != TextAlignment.Center || Math.Abs(c.X - (a.X + b.X) / 2) > tolerance ||
+                Math.Abs(c.Y - a.Y) > tolerance || Math.Abs(c.Y - b.Y) > tolerance)
+                throw new Exception("Off-center step value " + value.Text + ": " + a + " / " + c + " / " + b);
+            var natural = new TextBlock { Text = value.Text, FontFamily = value.FontFamily, FontSize = value.FontSize,
+                FontWeight = value.FontWeight, FontStyle = value.FontStyle, FontStretch = value.FontStretch, Padding = value.Padding };
+            natural.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (String.IsNullOrEmpty(value.Text) || natural.DesiredSize.Width > value.ActualWidth + tolerance ||
+                natural.DesiredSize.Height > value.ActualHeight + tolerance)
+                throw new Exception("Clipped step value: " + value.Text);
+        }
+
         public static void Verify(Dashboard dash)
         {
             if (dash.selected != 0 || dash.controls.Length != 4) throw new Exception("Expected four settings on page 0");
@@ -55,6 +75,11 @@ namespace Rudder
             var original = dash.controls.Select(s => s.Value).ToArray();
             try
             {
+                double[] longest = { 24.5, 24.5, 100, 150 };
+                for (int i = 0; i < 4; ++i) dash.controls[i].Value = longest[i];
+                var size = new Size(dash.Width, dash.Height);
+                dash.Measure(size); dash.Arrange(new Rect(size)); dash.UpdateLayout();
+                for (int i = 0; i < 4; ++i) CheckLabel(panel, less[i], dash.values[i], more[i]);
                 for (int i = 0; i < 4; ++i) dash.controls[i].Value = middle[i];
                 for (int i = 0; i < 4; ++i)
                 {

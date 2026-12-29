@@ -16,10 +16,10 @@ namespace Rudder
     internal static class Check
     {
         static void Assert(bool b,string msg){if(!b)throw new Exception(msg);}
-        static void Render(Dashboard c,string id)
+        internal static BitmapSource Render(Dashboard c,string id,double scale=1,double width=Dashboard.W,double height=Dashboard.H+Dashboard.Caption)
         {
-            double k=id=="home"?1.25:1;
-            var size=new Size(c.Width,c.Height+Dashboard.Caption);
+            double k=id=="home"?1.25:scale;
+            var size=new Size(width,height);
             c.Desktop.Measure(size);c.Desktop.Arrange(new Rect(size));c.Desktop.UpdateLayout();
             var img=new RenderTargetBitmap((int)(k*size.Width),(int)(k*size.Height),96*k,96*k,PixelFormats.Pbgra32);
             img.Render(c.Desktop);
@@ -33,6 +33,7 @@ namespace Rudder
                 string name=Path.GetFullPath(id+"-"+Guid.NewGuid().ToString("N")+"-"+code+".png");
                 File.WriteAllBytes(name,bytes); Console.WriteLine("IMAGE "+name);
             }
+            return img;
         }
         static void CheckCaption(Dashboard dash)
         {
@@ -41,7 +42,8 @@ namespace Rudder
             var actions=dash.titleActions.Children.OfType<Button>().ToArray();
             Assert(actions.Length==4 && actions.All(WindowChrome.GetIsHitTestVisibleInChrome),"caption hit testing");
             var updates=actions.Single(b=>AutomationProperties.GetName(b)=="Обновления");
-            var version=dash.Children.OfType<TextBlock>().Single(t=>t.Text=="v"+ReleasePlan.Current);
+            var version=dash.Children.OfType<Canvas>().SelectMany(c=>c.Children.OfType<Border>()).Select(b=>b.Child).OfType<TextBlock>()
+                .Single(t=>t.Text=="v"+ReleasePlan.Current);
             Assert(!version.IsHitTestVisible,"passive version");
             foreach(var size in new[]{new Size(830,600),new Size(1920,1080),new Size(1100,784)})
             {
@@ -109,13 +111,29 @@ namespace Rudder
                     if(f.Connected){dash.engine.Process(f,0,500); dash.Refresh();}
                     else Fake(dash,1,1024);
                     Render(dash,"home");
+                    IconTests.Verify(dash);
+                    LayoutTests.Verify(dash);
                     CheckCaption(dash);
                     StepTests.Verify(dash);
+                    var originalName=dash.cfg.Selected.Name;
+                    dash.ProfileDialog(false);
+                    var edit=(Canvas)((Border)dash.shade.Children[0]).Child;
+                    edit.Children.OfType<TextBox>().Single().Text="Истребитель, профиль № 123";
+                    Press(edit,"Сохранить");
+                    Render(dash,"wide",1,1500,860);
+                    dash.ProfileDialog(false);
+                    edit=(Canvas)((Border)dash.shade.Children[0]).Child;
+                    Render(dash,"edit",1,1000,820);
+                    edit.Children.OfType<TextBox>().Single().Text=originalName;
+                    Press(edit,"Сохранить");
                     dash.ShowUpdates();Render(dash,"updates");dash.Dismiss();
                     dash.Go(1);dash.Refresh();Render(dash,"calibration");
                     dash.ShowUpdates();dash.Refresh();
                     Assert(!dash.profiles.IsEnabled && !dash.source.IsEnabled,"modal focus lock");dash.Dismiss();
                     dash.Go(3);dash.Refresh();Render(dash,"game");
+                    IconTests.Verify(dash,11);
+                    dash.Confirm("Сбросить отклик?","Для профиля «Основной» будут восстановлены исходные параметры. Калибровка сохранится.","Сбросить",delegate{});
+                    Render(dash,"confirmation",1,1320,784);dash.Dismiss();
                 }
                 dash.Go(0);
                 for(int pos=0;pos<=32;pos++){
@@ -133,6 +151,7 @@ namespace Rudder
                 }
                 Render(dash,"diagnostics");
                 dash.Go(1);dash.Refresh();dash.StartCalibration();
+                Render(dash,"wizard");
                 Assert(dash.wizard!=null,"wizard not started");
                 dash.ShowUpdates();Assert(dash.shade.Visibility==Visibility.Collapsed,"wizard blocks updates");
                 dash.Go(0);Assert(dash.selected==1,"wizard lock");
@@ -144,11 +163,12 @@ namespace Rudder
                     dash.wizard.Feed(new AxisSample("Rx","Rx",0,2047,v),seq,seq*80L);seq++;
                 }
                 Assert(dash.wizard.Step==4,"review");
-                dash.Refresh();dash.ApplyCalibration();
+                dash.Refresh();Render(dash,"review");dash.ApplyCalibration();
                 Assert(dash.cfg.Cal["Rx"].Left==79 && dash.selected==0,"save");
                 dash.controls[2].Value=66;
                 Fake(dash,85,1800);Render(dash,"movement");
                 dash.ProfileDialog(true);
+                Render(dash,"profile");
                 var dialog=(Canvas)((Border)dash.shade.Children[0]).Child;
                 var text=dialog.Children.OfType<TextBox>().Single();
                 text.Text="Проверка";
@@ -160,6 +180,8 @@ namespace Rudder
                 dash.source.SelectedItem="Rz";
                 Assert(dash.cfg.Axis=="Rz","axis switch");
                 dash.Go(0);Offline(dash);
+                Render(dash,"offline",1,830,600);
+                dash.Go(2);dash.Refresh();Render(dash,"nosignal");dash.Go(0);
                 Assert(dash.reading.Axis==null && !dash.engine.Active,"offline");
                 MotionTests.Verify(dash);
             }

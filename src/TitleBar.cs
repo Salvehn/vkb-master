@@ -33,9 +33,7 @@ namespace Rudder
         }
         static UIElement Glyph(string path)
         {
-            var glyph=Icon(path,14);
-            glyph.StrokeThickness=1.35;
-            return glyph;
+            return Icon(path,14,1.35);
         }
         static Button FrameAction(Canvas c,string name,string path,int x,Action<Window> command)
         {
@@ -71,13 +69,23 @@ namespace Rudder
             var brand=new Canvas{ClipToBounds=true,IsHitTestVisible=false};
             header.Children.Add(brand);
             Place(brand,new Shapes.Path{Data=Geometry.Parse(Logo),Fill=Ink.B(Ink.Hot),Stretch=Stretch.Uniform},29,19,37,26);
-            Text(brand,"T-Rudder",76,14,118,24,Ink.Paper,true);
-            Box(brand,193,20,58,24,"#292F39",6);
-            Text(brand,"Mk.IV",193,22,58,13,"#D8DFE8",true,true,TextAlignment.Center);
-            Box(brand,272,20,1,24,Ink.Grey);
-            Box(brand,293,24,16,16,"#1C3031",8);
-            led=Box(brand,297,28,8,8,Ink.Muted,4);
-            connection=Text(brand,"",316,21,184,14,Ink.Mint,true);
+            Row(brand,"T-Rudder",76,0,118,Caption,24,Ink.Paper,true);
+            var model=Box(brand,193,20,58,24,"#292F39",6);
+            Inside(model,"Mk.IV",13,"#D8DFE8",true,true);
+            var divider=Box(brand,272,20,1,24,Ink.Grey);
+            var status=Place(brand,new Canvas(),293,0,300,Caption);
+            ledHalo=Box(status,0,24,16,16,"#1C3031",8);
+            led=Box(status,4,28,8,8,Ink.Muted,4);
+            connection=Row(status,"",24,0,260,Caption,14,Ink.Mint,true);
+            brand.SizeChanged+=delegate {
+                double w=brand.ActualWidth;
+                divider.Visibility=w>=554?Visibility.Visible:Visibility.Collapsed;
+                model.Visibility=w>=488?Visibility.Visible:Visibility.Collapsed;
+                double x=w>=554?293:w>=488?265:198;
+                SetLeft(status,x);
+                status.Width=Math.Max(0,w-x-6);
+                ((Border)connection.Parent).Width=Math.Max(0,status.Width-24);
+            };
             var group=titleActions=new Canvas{Height=Caption};
             Grid.SetColumn(group,1);header.Children.Add(group);
             updateButton=Click(group,IconText(RefreshIcon,"Обновления"),0,13,154,38,ShowUpdates,false,true,"Обновления");
@@ -97,6 +105,10 @@ namespace Rudder
             // screen leaves unused space beside the scaled instrument panel.
             var body=new Viewbox {Child=this, Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Top};
             Grid.SetRow(body,1);desktop.Children.Add(body);
+            desktop.SizeChanged+=delegate{
+                if(desktop.ActualWidth<=0 || desktop.ActualHeight<=Caption)return;
+                FitPanel(desktop.ActualWidth,desktop.ActualHeight-Caption);
+            };
             return desktop;
         }
     }

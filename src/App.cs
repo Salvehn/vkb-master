@@ -12,8 +12,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("T-Rudder Control")]
 [assembly:AssemblyProduct("T-Rudder Control")]
 [assembly:AssemblyDescription("Настройка педалей VKB T-Rudder Mk.IV")]
-[assembly:AssemblyVersion("1.1.1.0")]
-[assembly:AssemblyInformationalVersion("1.1.1")]
+[assembly:AssemblyVersion("1.1.2.0")]
+[assembly:AssemblyInformationalVersion("1.1.2")]
 
 namespace Rudder
 {

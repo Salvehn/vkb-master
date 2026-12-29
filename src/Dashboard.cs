@@ -30,7 +30,8 @@ namespace Rudder
         internal int selected=-1;
         Canvas[] pages=new Canvas[4];
         readonly Button[] tabs=new Button[4];
-        Border highlight,led;
+        Border highlight,led,ledHalo,navBackground,navLine,statusLine;
+        Canvas statusBar;
         TextBlock connection,foot,saved;
         internal ComboBox profiles;
         Button add,edit;
@@ -85,19 +86,39 @@ namespace Rudder
             var b=Box(c,x,y,w,h,Ink.Card,14,Ink.Border);
             var p=new Canvas(); b.Child=p; return p;
         }
+        static TextBlock Label(string value,double size,string color,bool bold,bool mono,TextAlignment align)
+        {
+            return new TextBlock{Text=value,FontSize=size,Foreground=Ink.B(color),TextAlignment=align,
+                FontFamily=new FontFamily(mono?"Cascadia Mono, Consolas":"Segoe UI"),
+                FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,
+                TextTrimming=TextTrimming.CharacterEllipsis};
+        }
         static TextBlock Text(Canvas c,string value,double x,double y,double w,double size=14,string color=Ink.Paper,
             bool bold=false,bool mono=false,TextAlignment align=TextAlignment.Left,double height=0)
         {
-            return Place(c,new TextBlock{Text=value,FontSize=size,Foreground=Ink.B(color),TextAlignment=align,
-                FontFamily=new FontFamily(mono?"Cascadia Mono, Consolas":"Segoe UI"),
-                FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,
-                TextWrapping=height>0?TextWrapping.Wrap:TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis},
-                x,y,w,height>0?height:size*1.65+2);
+            var label=Label(value,size,color,bold,mono,align);
+            if(height>0)label.TextWrapping=TextWrapping.Wrap;
+            return Place(c,label,x,y,w,height>0?height:double.NaN);
+        }
+        // Center the font's measured line in the same bounds as the surrounding control.
+        static TextBlock Inside(Border box,string value,double size=14,string color=Ink.Paper,
+            bool bold=false,bool mono=false,TextAlignment align=TextAlignment.Center)
+        {
+            var label=Label(value,size,color,bold,mono,align);
+            label.VerticalAlignment=VerticalAlignment.Center;
+            box.Child=label;
+            return label;
+        }
+        static TextBlock Row(Canvas c,string value,double x,double y,double w,double h,double size=14,string color=Ink.Paper,
+            bool bold=false,bool mono=false,TextAlignment align=TextAlignment.Left)
+        {
+            return Inside(Place(c,new Border(),x,y,w,h),value,size,color,bold,mono,align);
         }
         static Button Click(Canvas c,object content,double x,double y,double w,double h,Action action,
             bool primary=false,bool link=false,string title="")
         {
             var b=Place(c,new Button{Content=content},x,y,w,h);
+            if(primary)b.Tag="Primary";
             if(primary || link)
             {
                 b.Background=Ink.B(primary?Ink.Hot:Ink.Clear);
@@ -114,20 +135,36 @@ namespace Rudder
             AutomationProperties.SetName(combo,title);
             return combo;
         }
-        static Shapes.Path Icon(string path,double size=18)
+        static Shapes.Path Icon(string path,double size=18,double stroke=1.6)
         {
-            var icon=new Shapes.Path {Data=Geometry.Parse(path),StrokeThickness=1.6,StrokeLineJoin=PenLineJoin.Round,
+            var data=Geometry.Parse(path).Clone();
+            var bounds=data.Bounds;
+            double scale=(size-stroke)/Math.Max(bounds.Width,bounds.Height);
+            data.Transform=new MatrixTransform(scale,0,0,scale,
+                size/2-scale*(bounds.X+bounds.Width/2),size/2-scale*(bounds.Y+bounds.Height/2));
+            data.Freeze();
+            var icon=new Shapes.Path {Data=data,StrokeThickness=stroke,StrokeLineJoin=PenLineJoin.Round,
                 StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
-                Stretch=Stretch.Uniform,Width=size,Height=size};
+                Stretch=Stretch.None,Width=size,Height=size,VerticalAlignment=VerticalAlignment.Center};
             icon.SetBinding(Shapes.Path.StrokeProperty,new System.Windows.Data.Binding("Foreground"){
                 RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(Button),1)});
             return icon;
         }
-        static StackPanel IconText(string path,string label)
+        static StackPanel IconText(string path,string label,double size=18,double gap=8)
         {
             var stack=new StackPanel{Orientation=Orientation.Horizontal};
-            stack.Children.Add(Icon(path));
-            stack.Children.Add(new TextBlock{Text=label,Margin=new Thickness(10,-1,0,0),VerticalAlignment=VerticalAlignment.Center});
+            stack.Children.Add(Icon(path,size));
+            stack.Children.Add(new TextBlock{Text=label,Margin=new Thickness(gap,0,0,0),VerticalAlignment=VerticalAlignment.Center});
+            return stack;
+        }
+        static StackPanel ExternalLink(string label)
+        {
+            var stack=new StackPanel{Orientation=Orientation.Horizontal};
+            stack.Children.Add(new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center});
+            var arrow=Icon("M1,11 L11,1 M2,1 H11 V10",11,1.4);
+            arrow.Margin=new Thickness(7,0,0,0);
+            stack.Children.Add(arrow);
+            AutomationProperties.SetName(stack,label);
             return stack;
         }
         internal const string Logo="M0,2 H40 L36,8 H24 L23,23 20,28 17,23 16,8 H4 Z M6,11 H13 L13.5,15 H9 Z M27,11 H34 L31,15 H26.5 Z";
@@ -139,17 +176,18 @@ namespace Rudder
         const string Pad="M5,3 Q3,3 2,7 L0,15 Q0,20 4,17 L7,14 H15 L18,17 Q22,20 22,15 L20,7 Q19,3 17,3 Z M4,9 H10 M7,6 V12 M15,10 h0.3 M18,7 h0.3";
         void Header()
         {
-            Box(this,0,0,W,65,"#181D25");
-            Text(this,"Профиль",674,22,78,14,Ink.Soft);
+            navBackground=Box(this,0,0,W,65,"#181D25");
+            Row(this,"Профиль",674,13,78,38,14,Ink.Soft);
             profiles=Combo(this,751,13,223,"Профиль отклика для игры");
             profiles.SelectionChanged+=delegate
             {
+                profiles.ToolTip=profiles.SelectedItem??"Профиль отклика для игры";
                 if(loading || profiles.SelectedIndex<0) return;
                 cfg.Current=profiles.SelectedIndex; SyncControls(); Changed();
             };
             add=Click(this,Icon(Cross,16),982,13,40,38,delegate{ProfileDialog(true);},false,false,"Создать копию профиля");
             edit=Click(this,Icon(Pencil,16),1030,13,40,38,delegate{ProfileDialog(false);},false,false,"Изменить профиль");
-            Box(this,0,65,W,1,Ink.Border);
+            navLine=Box(this,0,65,W,1,Ink.Border);
             string[] labels={"Настройка","Калибровка","Диагностика","Вывод в игру"};
             string[] icons={Tune,Aim,Wave,Pad};
             int[] widths={132,146,152,156};
@@ -157,7 +195,7 @@ namespace Rudder
             for(int i=0;i<4;i++)
             {
                 int n=i;
-                tabs[i]=Click(this,IconText(icons[i],labels[i]),xpos,10,widths[i],44,delegate{Go(n);},false,true);
+                tabs[i]=Click(this,IconText(icons[i],labels[i],18,10),xpos,10,widths[i],44,delegate{Go(n);},false,true);
                 tabs[i].FontSize=15;
                 AutomationProperties.SetName(tabs[i],labels[i]);
                 xpos+=widths[i]+12;
@@ -166,11 +204,31 @@ namespace Rudder
         }
         void Footer()
         {
-            Box(this,0,673,W,1,Ink.Border);
-            foot=Text(this,"",30,686,540,13,Ink.Soft);
-            saved=Text(this,"",571,686,397,13,Ink.Soft,false,false,TextAlignment.Right);
-            Box(this,987,688,1,16,Ink.Grey);
-            Text(this,"v"+ReleasePlan.Current,998,686,72,13,Ink.Muted,false,true,TextAlignment.Right).IsHitTestVisible=false;
+            statusBar=Place(this,new Canvas(),0,H-47,W,47);
+            statusLine=Box(statusBar,0,0,W,1,Ink.Border);
+            foot=Row(statusBar,"",30,1,540,46,13,Ink.Soft);
+            saved=Row(statusBar,"",578,1,407,46,13,Ink.Soft,false,false,TextAlignment.Right);
+            Box(statusBar,1004,16,1,16,Ink.Grey);
+            Row(statusBar,"v"+ReleasePlan.Current,1006,1,64,46,13,Ink.Muted,false,true,TextAlignment.Right).IsHitTestVisible=false;
+        }
+        void FitPanel(double width,double height)
+        {
+            double scale=Math.Min(width/W,height/H);
+            double extra=Math.Max(0,height/scale-H);
+            Height=shade.Height=H+extra;
+            SetTop(statusBar,Height-statusBar.Height);
+            foreach(var page in pages)SetTop(page,86+extra/2);
+            // Let the horizontal bands reach both edges of a wide window.
+            foreach(FrameworkElement band in new FrameworkElement[]{navBackground,navLine,statusLine,shade})
+            {
+                band.Width=width/scale;
+                SetLeft(band,(W-band.Width)/2);
+            }
+            foreach(FrameworkElement dialog in shade.Children)
+            {
+                SetTop(dialog,(Height-dialog.Height)/2);
+                SetLeft(dialog,(shade.Width-dialog.Width)/2);
+            }
         }
         internal void Go(int index)
         {
@@ -199,15 +257,18 @@ namespace Rudder
         }
         internal void Refresh()
         {
+            bool wasConnected=reading.Frame.Connected;
             reading=engine.Last;
             bool live=reading.Axis!=null;
             bool hid=reading.Frame.Connected;
+            if(wasConnected!=hid && !dirty)noticeUntil=0;
+            ledHalo.Background=Ink.B(hid?"#1C3031":"#292F39");
             led.Background=Ink.B(hid?Ink.Mint:Ink.Muted);
             connection.Foreground=Ink.B(hid?Ink.Mint:Ink.Soft);
             connection.Text=hid?"Педали подключены":reading.Frame.Status;
-            foot.Text=(live?"USB HID    /    "+reading.Axis.Name+"       ·       ":"")+
-               (engine.Active ? "Вывод в игру    ·    "+engine.Status :
-               "Штатный ввод    ·    Профиль действует только в приложении");
+            foot.Text=!live?(hid?"Выберите входную ось в разделе «Калибровка»":"Нет сигнала с педалей   ·   Настройки профиля доступны"):
+               "USB HID   /   "+reading.Axis.Name+"     ·     "+(engine.Active?"Вывод в игру   ·   "+engine.Status :
+               "Штатный ввод   ·   Профиль действует только в приложении");
             if(time.ElapsedMilliseconds>=noticeUntil) {
                 saved.Foreground=Ink.B(Ink.Muted); saved.Text=dirty?"Сохранение…":saveState;
             }
