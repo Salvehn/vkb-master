@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.IO;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Markup;
+using System.Windows.Threading;
+using Shapes=System.Windows.Shapes;
+
+namespace Rudder
+{
+    public sealed partial class Dashboard : Canvas, IDisposable
+    {
+        public const int W=1100,H=780;
+        const double Body=1040;
+        internal readonly Config cfg;
+        readonly string file;
+        internal readonly Engine engine;
+        readonly Stopwatch time=Stopwatch.StartNew();
+        readonly DispatcherTimer timer;
+        long saveAt,noticeUntil;
+        bool loading,dirty,disposed;
+        string saveState;
+        internal int selected=-1;
+        Canvas[] pages=new Canvas[4];
+        readonly Button[] tabs=new Button[4];
+        Border highlight,led;
+        TextBlock connection,foot,saved;
+        internal ComboBox profiles;
+        Button add,edit;
+        internal Canvas shade;
+        internal Reading reading;
+
+        public Dashboard(string path,bool live)
+        {
+            file=path;
+            string message;
+            cfg=Config.Read(file,out message);
+            saveState=File.Exists(file)?"Профиль сохранён":"Автосохранение";
+            engine=new Engine(cfg,live);
+            reading=engine.Last;
+            Width=W; Height=H; Background=Ink.B(Ink.Back);
+            TextElementFont();
+            using(var src=Assembly.GetExecutingAssembly().GetManifestResourceStream("theme.xaml"))
+                Resources=(ResourceDictionary)XamlReader.Load(src);
+            Header(); InitUpdates(live);
+            for(int i=0;i<4;i++) pages[i]=Place(this,new Canvas {Visibility=Visibility.Collapsed},30,146,Body,568);
+            Home(); Calibration(); Diagnostics(); Game();
+            Footer();
+            shade=Place(this,new Canvas {Background=Ink.B("#B407090D"),Visibility=Visibility.Collapsed},0,0,W,H);
+            SyncProfiles(); Go(0); Refresh();
+            if(message.Length>0) Notice(message,8000);
+            PreviewKeyDown+=Keys;
+            timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(32)};
+            timer.Tick+=delegate{Refresh();};
+            if(live) timer.Start();
+        }
+        void TextElementFont()
+        {
+            System.Windows.Documents.TextElement.SetFontFamily(this,new FontFamily("Segoe UI"));
+            System.Windows.Documents.TextElement.SetFontSize(this,14);
+            TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
+        }
+        static T Place<T>(Canvas host,T child,double x,double y,double w,double h) where T:FrameworkElement
+        {
+            child.Width=w; child.Height=h;
+            SetLeft(child,x);SetTop(child,y);host.Children.Add(child); return child;
+        }
+        static Border Box(Canvas c,double x,double y,double w,double h,string color,double radius=0,string border=null)
+        {
+            return Place(c,new Border{Background=Ink.B(color),CornerRadius=new CornerRadius(radius),
+                BorderBrush=border==null?null:Ink.B(border),BorderThickness=new Thickness(border==null?0:1)},x,y,w,h);
+        }
+        static Canvas Panel(Canvas c,double x,double y,double w,double h)
+        {
+            var b=Box(c,x,y,w,h,Ink.Card,14,Ink.Border);
+            var p=new Canvas(); b.Child=p; return p;
+        }
+        static TextBlock Text(Canvas c,string value,double x,double y,double w,double size=14,string color=Ink.Paper,
+            bool bold=false,bool mono=false,TextAlignment align=TextAlignment.Left,double height=0)
+        {
+            return Place(c,new TextBlock{Text=value,FontSize=size,Foreground=Ink.B(color),TextAlignment=align,
+                FontFamily=new FontFamily(mono?"Cascadia Mono, Consolas":"Segoe UI"),
+                FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,
+                TextWrapping=height>0?TextWrapping.Wrap:TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis},
+                x,y,w,height>0?height:size*1.65+2);
+        }
+        static Button Click(Canvas c,object content,double x,double y,double w,double h,Action action,
+            bool primary=false,bool link=false,string title="")
+        {
+            var b=Place(c,new Button{Content=content},x,y,w,h);
+            if(primary || link)
+            {
+                b.Background=Ink.B(primary?Ink.Hot:Ink.Clear);
+                b.BorderBrush=b.Background;
+                b.Foreground=Ink.B(primary?"#171411":Ink.Soft);
+            }
+            if(title.Length>0){b.ToolTip=title; AutomationProperties.SetName(b,title);}
+            b.Click+=delegate { action(); };
+            return b;
+        }
+        static ComboBox Combo(Canvas c,double x,double y,double w,string title)
+        {
+            var combo=Place(c,new ComboBox{ToolTip=title},x,y,w,38);
+            AutomationProperties.SetName(combo,title);
+            return combo;
+        }
+        static Shapes.Path Icon(string path,double size=18)
+        {
+            var icon=new Shapes.Path {Data=Geometry.Parse(path),StrokeThickness=1.6,StrokeLineJoin=PenLineJoin.Round,
+                StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
+                Stretch=Stretch.Uniform,Width=size,Height=size};
+            icon.SetBinding(Shapes.Path.StrokeProperty,new System.Windows.Data.Binding("Foreground"){
+                RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(Button),1)});
+            return icon;
+        }
+        static StackPanel IconText(string path,string label)
+        {
+            var stack=new StackPanel{Orientation=Orientation.Horizontal};
+            stack.Children.Add(Icon(path));
+            stack.Children.Add(new TextBlock{Text=label,Margin=new Thickness(10,-1,0,0),VerticalAlignment=VerticalAlignment.Center});
+            return stack;
+        }
+        internal const string Logo="M0,2 H40 L36,8 H24 L23,23 20,28 17,23 16,8 H4 Z M6,11 H13 L13.5,15 H9 Z M27,11 H34 L31,15 H26.5 Z";
+        const string Aim="M10,0 L10,5 M10,15 L10,20 M0,10 L5,10 M15,10 L20,10 M18,10 A8,8 0 1 1 2,10 A8,8 0 1 1 18,10 M11,10 A1,1 0 1 1 9,10 A1,1 0 1 1 11,10";
+        const string Cross="M10,2 L10,18 M2,10 L18,10";
+        const string Pencil="M2,18 L3,13 14,2 Q15,1 16,2 L18,4 Q19,5 18,6 L7,17 Z M12,4 L16,8";
+        const string Wave="M0,10 L5,10 8,2 12,18 15,10 20,10";
+        const string Tune="M1,3 H5 M10,3 H19 M1,10 H11 M16,10 H19 M1,17 H5 M10,17 H19 M5,3 a2.5,2.5 0 1 1 5,0 a2.5,2.5 0 1 1 -5,0 M11,10 a2.5,2.5 0 1 1 5,0 a2.5,2.5 0 1 1 -5,0 M5,17 a2.5,2.5 0 1 1 5,0 a2.5,2.5 0 1 1 -5,0";
+        const string Pad="M5,3 Q3,3 2,7 L0,15 Q0,20 4,17 L7,14 H15 L18,17 Q22,20 22,15 L20,7 Q19,3 17,3 Z M4,9 H10 M7,6 V12 M15,10 h0.3 M18,7 h0.3";
+        void Header()
+        {
+            Box(this,0,0,W,125,"#161A20");
+            Place(this,new Shapes.Path{Data=Geometry.Parse(Logo),Fill=Ink.B(Ink.Hot),Stretch=Stretch.Uniform},30,24,41,28);
+            Text(this,"T-Rudder",81,18,125,26,Ink.Paper,true);
+            Box(this,209,25,60,26,"#2A3039",6);
+            Text(this,"Mk.IV",209,28,60,13,"#D8DFE8",true,true,TextAlignment.Center);
+            Box(this,290,24,1,27,Ink.Grey);
+            Box(this,310,30,16,16,"#1A3030",8);
+            led=Box(this,314,34,8,8,Ink.Muted,4);
+            connection=Text(this,"",334,27,299,14,Ink.Mint,true);
+            Text(this,"Профиль",641,27,84,14,Ink.Soft);
+            profiles=Combo(this,725,18,249,"Профиль отклика для игры");
+            profiles.SelectionChanged+=delegate
+            {
+                if(loading || profiles.SelectedIndex<0) return;
+                cfg.Current=profiles.SelectedIndex; SyncControls(); Changed();
+            };
+            add=Click(this,Icon(Cross,16),982,18,40,38,delegate{ProfileDialog(true);},false,false,"Создать копию профиля");
+            edit=Click(this,Icon(Pencil,16),1030,18,40,38,delegate{ProfileDialog(false);},false,false,"Изменить профиль");
+            Box(this,30,73,1040,1,"#282D36");
+            Box(this,0,125,W,1,Ink.Border);
+            string[] labels={"Настройка","Калибровка","Диагностика","Вывод в игру"};
+            string[] icons={Tune,Aim,Wave,Pad};
+            int[] widths={132,146,152,156};
+            int xpos=22;
+            for(int i=0;i<4;i++)
+            {
+                int n=i;
+                tabs[i]=Click(this,IconText(icons[i],labels[i]),xpos,78,widths[i],44,delegate{Go(n);},false,true);
+                tabs[i].FontSize=15;
+                AutomationProperties.SetName(tabs[i],labels[i]);
+                xpos+=widths[i]+12;
+            }
+            highlight=Box(this,30,123,128,3,Ink.Hot,1.5);
+        }
+        void Footer()
+        {
+            Box(this,0,733,W,1,Ink.Border);
+            foot=Text(this,"",30,746,612,13,Ink.Soft);
+            saved=Text(this,"",648,746,422,13,Ink.Soft,false,false,TextAlignment.Right);
+        }
+        internal void Go(int index)
+        {
+            if(wizard!=null && selected!=index) { Notice("Сначала завершите или отмените калибровку"); return; }
+            selected=index;
+            for(int i=0;i<pages.Length;i++) {
+                pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;
+                tabs[i].Foreground=Ink.B(i==index?Ink.Hot:Ink.Soft);
+            }
+            SetLeft(highlight,GetLeft(tabs[index])+5); highlight.Width=tabs[index].Width-10;
+            if(index==3) UpdateGame();
+        }
+        void Keys(object source,KeyEventArgs e)
+        {
+            if(shade.IsVisible || shade.Visibility==Visibility.Visible)
+            {
+                if(e.Key==Key.Escape) { Dismiss(); e.Handled=true; }
+                return;
+            }
+            if(e.Key==Key.Escape && wizard!=null){CancelCalibration();e.Handled=true;}
+            if((Keyboard.Modifiers & ModifierKeys.Control)!=0 && e.Key>=Key.D1 && e.Key<=Key.D4)
+            {Go((int)e.Key-(int)Key.D1);e.Handled=true;}
+        }
+        internal void Refresh()
+        {
+            reading=engine.Last;
+            bool live=reading.Axis!=null;
+            bool hid=reading.Frame.Connected;
+            led.Background=Ink.B(hid?Ink.Mint:Ink.Muted);
+            connection.Foreground=Ink.B(hid?Ink.Mint:Ink.Soft);
+            connection.Text=hid?"Педали подключены":reading.Frame.Status;
+            foot.Text=(live?"USB HID    /    "+reading.Axis.Name+"       ·       ":"")+
+               (engine.Active ? "Вывод в игру    ·    "+engine.Status :
+               "Штатный ввод    ·    Профиль действует только в приложении");
+            if(time.ElapsedMilliseconds>=noticeUntil) {
+                saved.Foreground=Ink.B(Ink.Muted); saved.Text=dirty?"Сохранение…":saveState;
+            }
+            if(dirty && time.ElapsedMilliseconds>=saveAt) SaveNow();
+            TickUpdates();
+            UpdateHome(); UpdateCalibration(); UpdateDiag();
+            if(selected==3 || installer!=null) UpdateGame();
+        }
+        void Changed()
+        {
+            if(loading) return;
+            engine.Configure(cfg);
+            curve.Shape=cfg.Selected; curve.InvalidateVisual();
+            dirty=true; saveAt=time.ElapsedMilliseconds+350;
+            if(selected==3) UpdateGame();
+        }
+        void SaveNow()
+        {
+            try { cfg.Write(file);dirty=false;saveState="Профиль сохранён"; }
+            catch(Exception) { saveAt=time.ElapsedMilliseconds+5000; Notice("Не удалось сохранить профиль на диск",5500); }
+        }
+        void Notice(string message,int ms=3600)
+        {
+            noticeUntil=time.ElapsedMilliseconds+ms;
+            saved.Foreground=Ink.B(Ink.Hot); saved.Text=message;
+        }
+        void SyncProfiles()
+        {
+            loading=true;
+            profiles.ItemsSource=cfg.Profiles.Select(p=>p.Name).ToList();profiles.SelectedIndex=cfg.Current;
+            loading=false; SyncControls();
+        }
+        public void Dispose()
+        {
+            if(disposed) return;
+            disposed=true;
+            timer.Stop();DisposeUpdates();engine.Dispose(); if(dirty) SaveNow();
+        }
+    }
+}

@@ -1,0 +1,56 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build, run headless tests and package x64
+        shell: pwsh
+        run: |
+          .\Build.ps1 -Tests -Package
+          $version=[Reflection.AssemblyName]::GetAssemblyName("$PWD\TRudderControl.exe").Version.ToString(3)
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Sign release manifest
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          TRUDDER_SIGNING_KEY: ${{ secrets.TRUDDER_SIGNING_KEY }}
+        run: .\scripts\SignRelease.ps1 -OutDir "$PWD\dist" -Version $env:APP_VERSION
+      - name: Verify the signature and both packages using the built app
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: .\scripts\Verify.ps1
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files=(Get-ChildItem -LiteralPath 'dist' -File).FullName
+          $notes="docs/releases/$env:APP_VERSION.md"
+          if (Test-Path -LiteralPath $notes) {
+            gh release create $env:GITHUB_REF_NAME @files --verify-tag --title "T-Rudder Control $env:APP_VERSION" --notes-file $notes
+          } else {
+            gh release create $env:GITHUB_REF_NAME @files --verify-tag --title "T-Rudder Control $env:APP_VERSION" --generate-notes
+          }
+          if ($LASTEXITCODE) {throw 'Publish failed'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: T-Rudder-Control-Windows-x64
+          path: dist/
+          retention-days: 10
