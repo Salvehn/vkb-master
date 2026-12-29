@@ -12,8 +12,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("VKB Master")]
 [assembly:AssemblyProduct("VKB Master")]
 [assembly:AssemblyDescription("Независимая панель управления контроллерами VKB")]
-[assembly:AssemblyVersion("1.2.2.0")]
-[assembly:AssemblyInformationalVersion("1.2.2")]
+[assembly:AssemblyVersion("1.2.3.0")]
+[assembly:AssemblyInformationalVersion("1.2.3")]
 
 namespace Rudder
 {
@@ -24,12 +24,11 @@ namespace Rudder
         [STAThread]
         static void Main()
         {
-            Thread.CurrentThread.CurrentCulture=CultureInfo.GetCultureInfo("ru-RU");
-            Thread.CurrentThread.CurrentUICulture=Thread.CurrentThread.CurrentCulture;
+            L.Apply("auto");
             bool first;
             using(var owner=new Mutex(true,@"Local\TRudder.Control.231D.011F",out first))
             {
-                if(!first){ MessageBox.Show("VKB Master уже запущен. Переключитесь на его окно.","VKB Master");return; }
+                if(!first){ MessageBox.Show(L.T("VKB Master уже запущен. Переключитесь на его окно.","VKB Master is already running. Switch to its window."),"VKB Master");return; }
                 var app=new Application();
                 string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TRudderControl","profiles.json");
                 using(var root=new Dashboard(path,true))

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
-using System.Globalization;
 
 namespace Rudder
 {
@@ -27,7 +26,7 @@ namespace Rudder
         }
         public static void Text(DrawingContext dc,string text,double x,double y,string color,double size=12, double align=.5)
         {
-            var f=new FormattedText(text,CultureInfo.InvariantCulture,FlowDirection.LeftToRight,
+            var f=new FormattedText(text,L.Culture,FlowDirection.LeftToRight,
                 new Typeface("Segoe UI"),size,B(color),1);
             dc.DrawText(f,new Point(x-align*f.Width,y-f.Height/2));
         }
@@ -128,8 +127,8 @@ namespace Rudder
                 dc.DrawLine(i==4?strong:grid,new Point(l,yy),new Point(l+w,yy));
                 if(i%2==0)
                 {
-                    Ink.Text(dc,(100-(lever?25*i/2:25*i)).ToString().Replace("-","−"),l-10,yy,Ink.Soft,12,1);
-                    string s=Timeline ? (i==8?"сейчас":("−"+(8-i)+" с")) : (lever?25*i/2:25*i-100).ToString().Replace("-","−");
+                    Ink.Text(dc,(100-(lever?25*i/2:25*i)).ToString(L.Culture).Replace("-","−"),l-10,yy,Ink.Soft,12,1);
+                    string s=Timeline ? (i==8?L.T("сейчас","now"):("−"+(8-i)+L.T(" с"," s"))) : (lever?25*i/2:25*i-100).ToString(L.Culture).Replace("-","−");
                     Ink.Text(dc,s,xx,t+h+17,Ink.Soft,12);
                 }
             }
@@ -142,7 +141,7 @@ namespace Rudder
                     {
                         double cx=l+w/2,cy=t+h/2;
                         dc.DrawRoundedRectangle(Ink.B(Ink.Card),Ink.Line(Ink.Grey),new Rect(cx-109,cy-19,218,38),7,7);
-                        Ink.Text(dc,"Нет сигнала с оси",cx,cy,Ink.Soft,14);
+                        Ink.Text(dc,L.T("Нет сигнала с оси","No axis signal"),cx,cy,Ink.Soft,14);
                     }
                     return;
                 }

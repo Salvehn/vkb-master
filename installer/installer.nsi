@@ -22,25 +22,67 @@ Name "${NAME}"
 OutFile "${SETUP_FILE}"
 InstallDir "${HOME}"
 VIProductVersion "${APP_VERSION}.0"
-VIAddVersionKey "ProductName" "${NAME}"
-VIAddVersionKey "ProductVersion" "${APP_VERSION}"
-VIAddVersionKey "FileVersion" "${APP_VERSION}"
-VIAddVersionKey "FileDescription" "${NAME} x64 Setup"
-VIAddVersionKey "LegalCopyright" "Salvehn"
 
 !ifdef APP_ICON
     !define MUI_ICON "${APP_ICON}"
     !define MUI_UNICON "${APP_ICON}"
 !endif
 !define MUI_ABORTWARNING
-!define MUI_COMPONENTSPAGE_TEXT_TOP "Установка ${NAME} ${APP_VERSION} для текущего пользователя.$\r$\nДрайвер vJoy устанавливается отдельно по вашему выбору в приложении."
+!define MUI_COMPONENTSPAGE_TEXT_TOP "$(InstallIntro)"
 !define MUI_COMPONENTSPAGE_NODESC
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "Удалить ${NAME} с этого компьютера? Профили, калибровка и драйвер vJoy сохранятся."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "$(RemoveIntro)"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; NSIS matches the user's Windows UI language and falls back to the first
+; language below. No language picker or saved preference is needed.
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Russian"
+
+!macro VersionInfo lang description
+    VIAddVersionKey /LANG=${lang} "ProductName" "${NAME}"
+    VIAddVersionKey /LANG=${lang} "ProductVersion" "${APP_VERSION}"
+    VIAddVersionKey /LANG=${lang} "FileVersion" "${APP_VERSION}"
+    VIAddVersionKey /LANG=${lang} "FileDescription" "${description}"
+    VIAddVersionKey /LANG=${lang} "LegalCopyright" "Salvehn"
+!macroend
+!insertmacro VersionInfo ${LANG_ENGLISH} "${NAME} x64 Setup"
+!insertmacro VersionInfo ${LANG_RUSSIAN} "Установка ${NAME} x64"
+
+LangString InstallIntro ${LANG_ENGLISH} "Install ${NAME} ${APP_VERSION} for the current user.$\r$\nYou can install the optional vJoy driver later in the app."
+LangString InstallIntro ${LANG_RUSSIAN} "Установка ${NAME} ${APP_VERSION} для текущего пользователя.$\r$\nДрайвер vJoy устанавливается отдельно по вашему выбору в приложении."
+LangString RemoveIntro ${LANG_ENGLISH} "Remove ${NAME} from this computer? Your profiles, calibration and vJoy driver will be kept."
+LangString RemoveIntro ${LANG_RUSSIAN} "Удалить ${NAME} с этого компьютера? Профили, калибровка и драйвер vJoy сохранятся."
+LangString MainComponent ${LANG_ENGLISH} "${NAME} and Start menu shortcut"
+LangString MainComponent ${LANG_RUSSIAN} "${NAME} и ярлык в меню «Пуск»"
+LangString DesktopComponent ${LANG_ENGLISH} "Desktop shortcut"
+LangString DesktopComponent ${LANG_RUSSIAN} "Ярлык на рабочем столе"
+
+LangString RequiresX64 ${LANG_ENGLISH} "64-bit Windows is required."
+LangString RequiresX64 ${LANG_RUSSIAN} "Требуется 64-разрядная версия Windows."
+LangString AlreadyRunning ${LANG_ENGLISH} "Another setup is already running."
+LangString AlreadyRunning ${LANG_RUSSIAN} "Другая установка уже запущена."
+LangString MissingInstall ${LANG_ENGLISH} "No installation of ${NAME} was found."
+LangString MissingInstall ${LANG_RUSSIAN} "Не найдена установленная копия ${NAME}."
+LangString InstallConflict ${LANG_ENGLISH} "The setup folder or registry entry is in use. Existing files are unchanged."
+LangString InstallConflict ${LANG_RUSSIAN} "Папка или запись установки занята. Существующие файлы сохранены."
+LangString InvalidPid ${LANG_ENGLISH} "Invalid process ID."
+LangString InvalidPid ${LANG_RUSSIAN} "Неверный номер процесса."
+LangString CloseForInstall ${LANG_ENGLISH} "Close ${NAME} and run setup again."
+LangString CloseForInstall ${LANG_RUSSIAN} "Закройте ${NAME} и повторите установку."
+LangString WaitFailed ${LANG_ENGLISH} "Could not wait for ${NAME} to close."
+LangString WaitFailed ${LANG_RUSSIAN} "Не удалось дождаться закрытия ${NAME}."
+LangString RegisterFailed ${LANG_ENGLISH} "Could not register ${NAME} with Windows."
+LangString RegisterFailed ${LANG_RUSSIAN} "Не удалось зарегистрировать ${NAME} в Windows."
+LangString InstallFailed ${LANG_ENGLISH} "Close ${NAME}, check the available disk space and run setup again."
+LangString InstallFailed ${LANG_RUSSIAN} "Закройте ${NAME}, проверьте свободное место и повторите установку."
+LangString RestartFailed ${LANG_ENGLISH} "Update installed. Open ${NAME} from the Start menu."
+LangString RestartFailed ${LANG_RUSSIAN} "Обновление установлено. Запустите ${NAME} из меню «Пуск»."
+LangString MissingRegistration ${LANG_ENGLISH} "No registered installation of ${NAME} was found."
+LangString MissingRegistration ${LANG_RUSSIAN} "Не найдена зарегистрированная копия ${NAME}."
+LangString CloseForRemoval ${LANG_ENGLISH} "Close ${NAME} and try uninstalling again."
+LangString CloseForRemoval ${LANG_RUSSIAN} "Закройте ${NAME} и повторите удаление."
 
 Var Updating
 Var Staged
@@ -58,7 +100,7 @@ Var ExistingLink
 
 !macro Initialize
     ${IfNot} ${RunningX64}
-        !insertmacro Fail "Требуется 64-разрядная версия Windows."
+        !insertmacro Fail "$(RequiresX64)"
     ${EndIf}
     SetShellVarContext current
     SetRegView 64
@@ -68,7 +110,7 @@ Var ExistingLink
     Pop $1
     ${If} $0 == 0
     ${OrIf} $1 == 183
-        !insertmacro Fail "Другая установка уже запущена."
+        !insertmacro Fail "$(AlreadyRunning)"
     ${EndIf}
 !macroend
 
@@ -88,12 +130,12 @@ Function .onInit
     ${If} $0 != "$INSTDIR"
         StrCpy $MoveFlags 8
         ${If} $Updating == 1
-            !insertmacro Fail "Не найдена установленная копия ${NAME}."
+            !insertmacro Fail "$(MissingInstall)"
         ${EndIf}
         ${If} $0 != ""
         ${OrIf} ${FileExists} "$INSTDIR\${EXE}"
         ${OrIf} ${FileExists} "$INSTDIR\Uninstall.exe"
-            !insertmacro Fail "Папка или запись установки занята. Существующие файлы сохранены."
+            !insertmacro Fail "$(InstallConflict)"
         ${EndIf}
     ${EndIf}
     ; Synchronize only. No process is ever terminated or modified.
@@ -102,7 +144,7 @@ Function .onInit
         IntFmt $1 "%u" $0
         ${If} $0 != $1
         ${OrIf} $1 == "0"
-            !insertmacro Fail "Неверный номер процесса."
+            !insertmacro Fail "$(InvalidPid)"
         ${EndIf}
         System::Call 'kernel32::OpenProcess(i 0x00100000, i 0, i r0) p.r1 ?e'
         Pop $2
@@ -110,11 +152,11 @@ Function .onInit
             System::Call 'kernel32::WaitForSingleObject(p r1, i 30000) i.r2'
             System::Call 'kernel32::CloseHandle(p r1)'
             ${If} $2 != 0
-                !insertmacro Fail "Закройте ${NAME} и повторите установку."
+                !insertmacro Fail "$(CloseForInstall)"
             ${EndIf}
         ${ElseIf} $2 != 87
             ; ERROR_INVALID_PARAMETER (87) means this PID has already exited.
-            !insertmacro Fail "Не удалось дождаться закрытия ${NAME}."
+            !insertmacro Fail "$(WaitFailed)"
         ${EndIf}
     ${EndIf}
     ClearErrors
@@ -196,7 +238,7 @@ FunctionEnd
     ClearErrors
 !macroend
 
-Section "${NAME} и ярлык в меню «Пуск»" Main
+Section "$(MainComponent)" Main
     SectionIn RO
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
@@ -237,7 +279,7 @@ Section "${NAME} и ярлык в меню «Пуск»" Main
     WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
     WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
     ${If} ${Errors}
-        !insertmacro Fail "Не удалось зарегистрировать ${NAME} в Windows."
+        !insertmacro Fail "$(RegisterFailed)"
     ${EndIf}
     Goto done
 
@@ -246,11 +288,11 @@ Section "${NAME} и ярлык в меню «Пуск»" Main
     removeAppStage:
     Delete "$Staged"
     failed:
-    !insertmacro Fail "Закройте ${NAME}, проверьте свободное место и повторите установку."
+    !insertmacro Fail "$(InstallFailed)"
     done:
 SectionEnd
 
-Section /o "Ярлык на рабочем столе" Desktop
+Section /o "$(DesktopComponent)" Desktop
     StrCpy $DesktopOptIn 1
 SectionEnd
 
@@ -262,7 +304,7 @@ Section -Restart
         ClearErrors
         Exec '"$INSTDIR\${EXE}"'
         ${If} ${Errors}
-            !insertmacro Fail "Обновление установлено. Запустите ${NAME} из меню «Пуск»."
+            !insertmacro Fail "$(RestartFailed)"
         ${EndIf}
     ${EndIf}
 SectionEnd
@@ -271,7 +313,7 @@ Function un.onInit
     !insertmacro Initialize
     ReadRegStr $0 HKCU "${UNKEY}" "InstallLocation"
     ${If} $0 != "$INSTDIR"
-        !insertmacro Fail "Не найдена зарегистрированная копия ${NAME}."
+        !insertmacro Fail "$(MissingRegistration)"
     ${EndIf}
 FunctionEnd
 
@@ -293,7 +335,7 @@ Section "Uninstall"
     ClearErrors
     Delete "$INSTDIR\${EXE}"
     ${If} ${Errors}
-        !insertmacro Fail "Закройте ${NAME} и повторите удаление."
+        !insertmacro Fail "$(CloseForRemoval)"
     ${EndIf}
     !insertmacro RemoveLink "$SMPROGRAMS" "${NAME}" "MasterStartMenuShortcut"
     !insertmacro RemoveLink "$DESKTOP" "${NAME}" "MasterDesktopShortcut"

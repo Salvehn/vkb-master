@@ -130,7 +130,7 @@ namespace Rudder
                 Click(d.axisNext);Click(d.axisNext);
                 Assert(d.axisPage==2 && !d.axisNext.IsEnabled,"last axis page");
                 Check.Render(d,"stickdiag");
-                IconTests.Verify(d,13);
+                IconTests.Verify(d,14);
                 Click(d.diagToggle);
                 Assert(d.buttonGrid.DownCount==5 && d.timeline.Visibility==Visibility.Collapsed,"stick button test");
                 Check.Render(d,"stickbuttons");

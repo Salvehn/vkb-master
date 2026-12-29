@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -9,10 +8,16 @@ namespace Rudder
     {
         const double Radius = 65;
         static readonly Point Centre = new Point(86, 95);
-        static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
         static readonly Typeface Digits = new Typeface(new FontFamily("Cascadia Mono, Consolas"),
             FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         static readonly string[] Directions = { "С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ" };
+        static readonly string[] EnglishDirections = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+        // Raw HID snapshots retain the existing direction codes in both languages.
+        internal static string HatLabel(string value)
+        {
+            int index = Array.IndexOf(Directions, value);
+            return index < 0 || L.Russian ? value : EnglishDirections[index];
+        }
         static readonly DrawingGroup Dial = MakeDial();
         static readonly DependencyProperty MarkerX = DependencyProperty.Register("MarkerX",typeof(double),typeof(StickArt),
             new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
@@ -42,7 +47,7 @@ namespace Rudder
             bool known=family!="generic";
             IsHitTestVisible=known;
             Cursor=known?System.Windows.Input.Cursors.Hand:null;
-            ToolTip=!known?null:instrumentsOnly?"Показать модель устройства":"Показать показания осей, кнопок и POV";
+            ToolTip=!known?null:instrumentsOnly?L.T("Показать модель устройства","Show device model"):L.T("Показать показания осей, кнопок и POV","Show axes, buttons and POV");
         }
 
         void SetMarker(DependencyProperty property,double? previous,double? next,bool follow)
@@ -72,7 +77,7 @@ namespace Rudder
                 {
                     if(asLever && axis!=null && axis.Id==selectedAxis)
                     {
-                        code=axis.Value.ToString();
+                        code=axis.Value.ToString(L.Culture);
                         range=axis.Minimum+" … "+axis.Maximum;
                         break;
                     }
@@ -157,7 +162,7 @@ namespace Rudder
 
         static void Value(DrawingContext dc, string text, double right, double middle, string color, double size)
         {
-            var run = new FormattedText(text, Russian, FlowDirection.LeftToRight, Digits, size, Ink.B(color), 1);
+            var run = new FormattedText(text, L.Culture, FlowDirection.LeftToRight, Digits, size, Ink.B(color), 1);
             dc.DrawText(run, new Point(right - run.Width, middle - run.Height / 2));
         }
 
@@ -166,8 +171,8 @@ namespace Rudder
             bool active = value.HasValue && selected == name;
             string accent = active ? Ink.Hot : Ink.Soft;
             Value(dc, name, 197, top, accent, 15);
-            string text = value.HasValue ? (Math.Abs(value.Value) < .0005 ? "0,0" :
-                (value.Value * 100).ToString("+0.0;−0.0;0.0", Russian)) + " %" : "—";
+            string text = value.HasValue ? (Math.Abs(value.Value) < .0005 ? 0d.ToString("0.0", L.Culture) :
+                (value.Value * 100).ToString("+0.0;−0.0;0.0", L.Culture)) + L.T(" %","%") : "—";
             Value(dc, text, 322, top, active ? Ink.Hot : value.HasValue ? Ink.Paper : Ink.Muted, 16);
             double bar = top + 14;
             dc.DrawRoundedRectangle(Ink.B(Ink.Grey), null, new Rect(186, bar, 136, 4), 2, 2);
@@ -191,7 +196,7 @@ namespace Rudder
                 var line=Ink.Line(major?Ink.Soft:"#546171",major?1.4:1);
                 dc.DrawLine(line,new Point(major?46:53,top),new Point(63,top));
                 dc.DrawLine(line,new Point(133,top),new Point(major?150:143,top));
-                if(major)Value(dc,(100-i*5).ToString(),27,top,Ink.Soft,12);
+                if(major)Value(dc,(100-i*5).ToString(L.Culture),27,top,Ink.Soft,12);
             }
             if(x.HasValue)
             {
@@ -203,9 +208,9 @@ namespace Rudder
                     dc.DrawLine(Ink.Line(i==0?Ink.Hot:"#1A232D",i==0?3:1.2),new Point(65,y0+i*4),new Point(131,y0+i*4));
             }
             if(compact)return;
-            Ink.Text(dc,"Значение HID",186,25,Ink.Soft,13,0);
+            Ink.Text(dc,L.T("Значение HID","HID value"),186,25,Ink.Soft,13,0);
             Ink.Text(dc,rawCode??"—",186,52,Ink.Paper,22,0);
-            Ink.Text(dc,rawRange??"Нет сигнала",186,81,Ink.Soft,
+            Ink.Text(dc,rawRange??L.T("Нет сигнала","No signal"),186,81,Ink.Soft,
                 rawRange!=null && rawRange.Length>17?10:13,0);
         }
 
@@ -228,7 +233,7 @@ namespace Rudder
             else
             {
                 dc.DrawRoundedRectangle(Ink.B(Ink.Black), Ink.Line(Ink.Grey), new Rect(30, 80, 112, 30), 6, 6);
-                Ink.Text(dc, connected ? "Нет осей X/Y" : "Нет сигнала", Centre.X, Centre.Y, Ink.Soft, 13);
+                Ink.Text(dc, connected ? L.T("Нет осей X/Y","No X/Y axes") : L.T("Нет сигнала","No signal"), Centre.X, Centre.Y, Ink.Soft, 13);
             }
 
             if(compact)return;
@@ -258,19 +263,19 @@ namespace Rudder
                 {
                     Ink.Text(dc,"X",201,148,selected=="X"?Ink.Hot:Ink.Soft,13,0);
                     Ink.Text(dc,"Y",201,171,selected=="Y"?Ink.Hot:Ink.Soft,13,0);
-                    Value(dc,x.HasValue?(x.Value*100).ToString("+0.0;−0.0;0.0",Russian)+" %":"—",306,148,selected=="X"?Ink.Hot:Ink.Paper,14);
-                    Value(dc,y.HasValue?(y.Value*100).ToString("+0.0;−0.0;0.0",Russian)+" %":"—",306,171,selected=="Y"?Ink.Hot:Ink.Paper,14);
+                    Value(dc,x.HasValue?(x.Value*100).ToString("+0.0;−0.0;0.0", L.Culture)+L.T(" %","%"):"—",306,148,selected=="X"?Ink.Hot:Ink.Paper,14);
+                    Value(dc,y.HasValue?(y.Value*100).ToString("+0.0;−0.0;0.0", L.Culture)+L.T(" %","%"):"—",306,171,selected=="Y"?Ink.Hot:Ink.Paper,14);
                 }
                 dc.Pop();dc.Pop();return;
             }
             if(family!="generic")dc.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,330,190));
             if(lever)LeverView(dc);else StickView(dc);
             dc.DrawLine(Ink.Line("#414B57"), new Point(186, 104), new Point(322, 104));
-            Ink.Text(dc, "Кнопки", 186, 125, Ink.Soft, 13, 0);
+            Ink.Text(dc, L.T("Кнопки","Buttons"), 186, 125, Ink.Soft, 13, 0);
             Value(dc, buttons.Length == 0 ? "—" : buttons, 322, 125, buttons.Length == 0 ? Ink.Muted : Ink.Mint, 13);
-            Ink.Text(dc, "Хатка", 186, 156, Ink.Soft, 13, 0);
+            Ink.Text(dc, L.T("Хатка","Hat"), 186, 156, Ink.Soft, 13, 0);
             int direction = Array.IndexOf(Directions, hat);
-            Value(dc, hat.Length == 0 ? "—" : hat, 295, 156, hat.Length == 0 ? Ink.Muted : Ink.Mint, 14);
+            Value(dc, hat.Length == 0 ? "—" : HatLabel(hat), 295, 156, hat.Length == 0 ? Ink.Muted : Ink.Mint, 14);
             var pov = new Point(312, 156);
             dc.DrawEllipse(Ink.B(Ink.Black), Ink.Line("#626F7F"), pov, 9, 9);
             double angle = direction * Math.PI / 4;

@@ -44,13 +44,26 @@ namespace Rudder
             animate=live && SystemParameters.ClientAreaAnimation;
             string message;
             cfg=Config.Read(file,out message);
-            saveState=File.Exists(file)?"Профиль сохранён":"Автосохранение";
+            L.Apply(cfg.Language);
+            saveState=File.Exists(file)?L.T("Профиль сохранён","Profile saved"):L.T("Автосохранение","Autosave");
             engine=new Engine(cfg,live);
             reading=engine.Last;
             Width=W; Height=H; Background=Ink.B(Ink.Back);
             TextElementFont();
             using(var src=Assembly.GetExecutingAssembly().GetManifestResourceStream("theme.xaml"))
                 Resources=(ResourceDictionary)XamlReader.Load(src);
+            BuildPages();
+            Desktop=BuildDesktop();
+            InitUpdates(live);
+            SyncProfiles(); Go(0); Refresh();
+            if(message.Length>0) Notice(message,8000);
+            Desktop.PreviewKeyDown+=Keys;
+            timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(32)};
+            timer.Tick+=delegate{Refresh();};
+            if(live)timer.Start();
+        }
+        void BuildPages()
+        {
             Header();
             for(int i=0;i<4;i++) pages[i]=Place(this,new Canvas {Visibility=Visibility.Collapsed},30,86,Body,568);
             Home(); Calibration(); Diagnostics(); Game();
@@ -62,14 +75,6 @@ namespace Rudder
                 e.Handled=true;
                 Dismiss();
             };
-            Desktop=BuildDesktop();
-            InitUpdates(live);
-            SyncProfiles(); Go(0); Refresh();
-            if(message.Length>0) Notice(message,8000);
-            Desktop.PreviewKeyDown+=Keys;
-            timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(32)};
-            timer.Tick+=delegate{Refresh();};
-            if(live)timer.Start();
         }
         void TextElementFont()
         {
@@ -183,18 +188,18 @@ namespace Rudder
         void Header()
         {
             navBackground=Box(this,0,0,W,65,"#181D25");
-            Row(this,"Профиль",674,13,78,38,14,Ink.Soft);
-            profiles=Combo(this,751,13,223,"Профиль отклика для игры");
+            Row(this,L.T("Профиль","Profile"),674,13,78,38,14,Ink.Soft);
+            profiles=Combo(this,751,13,223,L.T("Профиль отклика для игры","Game response profile"));
             profiles.SelectionChanged+=delegate
             {
-                profiles.ToolTip=profiles.SelectedItem??"Профиль отклика для игры";
+                profiles.ToolTip=profiles.SelectedItem??L.T("Профиль отклика для игры","Game response profile");
                 if(loading || profiles.SelectedIndex<0) return;
                 cfg.Current=profiles.SelectedIndex; SyncControls(); Changed();
             };
-            add=Click(this,Icon(Cross,16),982,13,40,38,delegate{ProfileDialog(true);},false,false,"Создать копию профиля");
-            edit=Click(this,Icon(Pencil,16),1030,13,40,38,delegate{ProfileDialog(false);},false,false,"Изменить профиль");
+            add=Click(this,Icon(Cross,16),982,13,40,38,delegate{ProfileDialog(true);},false,false,L.T("Создать копию профиля","Duplicate profile"));
+            edit=Click(this,Icon(Pencil,16),1030,13,40,38,delegate{ProfileDialog(false);},false,false,L.T("Изменить профиль","Edit profile"));
             navLine=Box(this,0,65,W,1,Ink.Border);
-            string[] labels={"Настройка","Калибровка","Диагностика","Вывод в игру"};
+            string[] labels={L.T("Настройка","Tuning"),L.T("Калибровка","Calibration"),L.T("Диагностика","Diagnostics"),L.T("Вывод в игру","Game output")};
             string[] icons={Tune,Aim,Wave,Pad};
             int[] widths={132,146,152,156};
             int xpos=22;
@@ -239,7 +244,7 @@ namespace Rudder
         internal void Go(int index)
         {
             if(IsPanel && index!=2)index=2;
-            if(wizard!=null && selected!=index) { Notice("Сначала завершите или отмените калибровку"); return; }
+            if(wizard!=null && selected!=index) { Notice(L.T("Сначала завершите или отмените калибровку","Finish or cancel calibration first")); return; }
             int previous=selected;
             selected=index;
             for(int i=0;i<pages.Length;i++) {
@@ -277,12 +282,12 @@ namespace Rudder
             if(previous.Connected!=hid && !dirty)noticeUntil=0;
             RefreshDeviceTitle();
             UpdateAxisMotion();
-            foot.Text=IsPanel?"USB HID   ·   Кнопочная панель   ·   Проверка кнопок и POV":
-               !live?(hid?"Выберите входную ось в разделе «Калибровка»":"Нет сигнала   ·   Выберите источник в разделе «Устройства»"):
-               "USB HID   /   "+reading.Axis.Name+"     ·     "+(engine.Active?"Вывод в игру   ·   "+engine.Status :
-               "Штатный ввод   ·   Профиль действует только в приложении");
+            foot.Text=IsPanel?L.T("USB HID   ·   Кнопочная панель   ·   Проверка кнопок и POV","USB HID   ·   Button panel   ·   Buttons and POV"):
+               !live?(hid?L.T("Выберите входную ось в разделе «Калибровка»","Select an input axis under Calibration"):L.T("Нет сигнала   ·   Выберите источник в разделе «Устройства»","No signal   ·   Select a source under Devices")):
+               "USB HID   /   "+reading.Axis.Name+"     ·     "+(engine.Active?L.T("Вывод в игру   ·   ","Game output   ·   ")+engine.Status :
+               L.T("Штатный ввод   ·   Профиль действует только в приложении","Direct input   ·   Profile applied in the app only"));
             if(time.ElapsedMilliseconds>=noticeUntil) {
-                saved.Foreground=Ink.B(Ink.Muted); saved.Text=dirty?"Сохранение…":saveState;
+                saved.Foreground=Ink.B(Ink.Muted); saved.Text=dirty?L.T("Сохранение…","Saving…"):saveState;
             }
             if(dirty && time.ElapsedMilliseconds>=saveAt) SaveNow();
             TickUpdates();
@@ -300,8 +305,8 @@ namespace Rudder
         }
         void SaveNow()
         {
-            try { cfg.Write(file);dirty=false;saveState="Профиль сохранён"; }
-            catch(Exception) { saveAt=time.ElapsedMilliseconds+5000; Notice("Не удалось сохранить профиль на диск",5500); }
+            try { cfg.Write(file);dirty=false;saveState=L.T("Профиль сохранён","Profile saved"); }
+            catch(Exception) { saveAt=time.ElapsedMilliseconds+5000; Notice(L.T("Не удалось сохранить профиль на диск","Could not save your profile"),5500); }
         }
         void Notice(string message,int ms=3600)
         {

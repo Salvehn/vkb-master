@@ -43,7 +43,7 @@ namespace Rudder
         public async Task DownloadAsync(Uri url, long expectedBytes, string newFilePath,
             Action<long, double> progress, CancellationToken token)
         {
-            if (!ReleaseFile(url)) throw new InvalidDataException("Недопустимый адрес файла обновления.");
+            if (!ReleaseFile(url)) throw new InvalidDataException(L.T("Недопустимый адрес файла обновления.","Invalid update URL."));
             if (expectedBytes <= 0) throw new ArgumentOutOfRangeException("expectedBytes");
             await TransferAsync(url, expectedBytes, Path.GetFullPath(newFilePath), progress, token)
                 .ConfigureAwait(false);
@@ -81,17 +81,17 @@ namespace Rudder
                 {
                     int code = (int)response.StatusCode;
                     if (code != 301 && code != 302 && code != 303 && code != 307 && code != 308)
-                        throw new HttpRequestException("Сервер обновлений вернул HTTP " + code + ".");
+                        throw new HttpRequestException(L.T("Сервер обновлений вернул HTTP ","Update server returned HTTP ") + code + ".");
                     Uri location = response.Headers.Location;
                     Uri next;
                     if (location == null || !Uri.TryCreate(url, location, out next) ||
                         !(Asset(next) || (url == Feed && ReleaseFile(next) &&
                             next.Segments[next.Segments.Length - 1] == Feed.Segments[Feed.Segments.Length - 1])))
-                        throw new InvalidDataException("Сервер обновлений перенаправил запрос на недопустимый адрес.");
+                        throw new InvalidDataException(L.T("Сервер обновлений перенаправил запрос на недопустимый адрес.","Update server redirected to an invalid URL."));
                     url = next;
                 }
             }
-            throw new InvalidDataException("Слишком много перенаправлений при загрузке обновления.");
+            throw new InvalidDataException(L.T("Слишком много перенаправлений при загрузке обновления.","Too many redirects during update download."));
         }
 
         private async Task<byte[]> TransferAsync(Uri url, long expected, string path,
@@ -110,7 +110,7 @@ namespace Rudder
                     {
                         long? length = response.Content.Headers.ContentLength;
                         if (length > limit || (!manifest && length.HasValue && length != expected))
-                            throw new InvalidDataException("Неверный размер файла обновления.");
+                            throw new InvalidDataException(L.T("Неверный размер файла обновления.","Invalid update file size."));
 
                         // ResponseHeadersRead ends HttpClient's cancellation scope at the
                         // headers. Close the response to interrupt a stalled Framework stream.
@@ -128,7 +128,7 @@ namespace Rudder
                                 cancel.ThrowIfCancellationRequested();
                                 int n = await input.ReadAsync(buffer, 0, buffer.Length, cancel).ConfigureAwait(false);
                                 if (n == 0) break;
-                                if (n > limit - total) throw new InvalidDataException("Размер обновления превышает допустимый.");
+                                if (n > limit - total) throw new InvalidDataException(L.T("Размер обновления превышает допустимый.","The update exceeds the size limit."));
                                 await output.WriteAsync(buffer, 0, n, cancel).ConfigureAwait(false);
                                 total += n;
                                 if (!manifest)
@@ -144,7 +144,7 @@ namespace Rudder
                             }
                             cancel.ThrowIfCancellationRequested();
                             if ((!manifest && total != expected) || (length.HasValue && length != total))
-                                throw new InvalidDataException("Файл обновления загружен не полностью.");
+                                throw new InvalidDataException(L.T("Файл обновления загружен не полностью.","Incomplete update download."));
                             if (manifest) return ((MemoryStream)output).ToArray();
                             await output.FlushAsync(cancel).ConfigureAwait(false);
                             if (progress != null) progress(total, total / Math.Max(0.001, clock.Elapsed.TotalSeconds));
@@ -163,7 +163,7 @@ namespace Rudder
                     }
                     token.ThrowIfCancellationRequested();
                     if (lifetime.IsCancellationRequested) throw new OperationCanceledException();
-                    if (cancel.IsCancellationRequested) throw new TimeoutException("Сервер обновлений не ответил вовремя.");
+                    if (cancel.IsCancellationRequested) throw new TimeoutException(L.T("Сервер обновлений не ответил вовремя.","Update server timed out."));
                     throw;
                 }
             }

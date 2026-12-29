@@ -49,7 +49,7 @@ namespace Rudder
                 rsa.PersistKeyInCsp=false;
                 rsa.FromXmlString(publicKey);
                 if(signature.Length!=rsa.KeySize/8 || !rsa.VerifyData(signed,"SHA256",signature))
-                    throw new CryptographicException("Недействительная подпись обновления.");
+                    throw new CryptographicException(L.T("Недействительная подпись обновления.","Invalid update signature."));
             }
             var body=json.Deserialize<Body>(utf.GetString(signed));
             if(body==null || body.schema!=1 || body.version==null ||
@@ -84,7 +84,7 @@ namespace Rudder
             string expected="VKB-Master-x64-"+format+".exe";
             if(name!=expected || url!=ReleasePlan.Releases+"/download/v"+version+"/"+expected ||
                size<1 || size>256L*1024*1024 || sha256==null || !Regex.IsMatch(sha256,@"\A[a-f0-9]{64}\z"))
-                throw new InvalidDataException("Проверьте описание файла.");
+                throw new InvalidDataException(L.T("Проверьте описание файла.","Check the file details."));
         }
         // Keep this handle open across process creation so another writer cannot
         // change the installer between the final hash check and launch.
@@ -96,7 +96,7 @@ namespace Rudder
                 using(var hash=SHA256.Create())
                 {
                     if(fs.Length!=size || !String.Equals(BitConverter.ToString(hash.ComputeHash(fs)).Replace("-",""),
-                        sha256,StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Неверный размер или SHA-256.");
+                        sha256,StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(L.T("Неверный размер или SHA-256.","Size or SHA-256 mismatch."));
                 }
                 fs.Position=0;return fs;
             }

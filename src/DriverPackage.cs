@@ -30,7 +30,7 @@ namespace Rudder
                         WorkingDirectory = Path.GetDirectoryName(package.Image.Name),
                         UseShellExecute = true
                     });
-                    if (process == null) throw new InvalidOperationException("Не удалось запустить установщик vJoy.");
+                    if (process == null) throw new InvalidOperationException(L.T("Не удалось запустить установщик vJoy.","Could not start the vJoy installer."));
                 }
                 process.Exited += delegate { package.Dispose(); };
                 process.EnableRaisingEvents = true;
@@ -59,7 +59,7 @@ namespace Rudder
                 {
                     using (Stream resource = typeof(DriverPackage).Assembly.GetManifestResourceStream("vjoy.exe"))
                     {
-                        if (resource == null) throw new FileNotFoundException("В сборке отсутствует установщик vJoy.");
+                        if (resource == null) throw new FileNotFoundException(L.T("В сборке отсутствует установщик vJoy.","The vJoy installer is missing."));
                         Directory.CreateDirectory(folder);
                         using (FileStream output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                         {
@@ -74,7 +74,7 @@ namespace Rudder
                     {
                         string actual = BitConverter.ToString(hash.ComputeHash(Image)).Replace("-", "");
                         if (!String.Equals(actual, Sha256, StringComparison.Ordinal))
-                            throw new InvalidDataException("Проверка SHA-256 не пройдена. Установка vJoy отменена.");
+                            throw new InvalidDataException(L.T("Проверка SHA-256 не пройдена. Установка vJoy отменена.","SHA-256 mismatch. vJoy installation canceled."));
                     }
                     Image.Position = 0;
                 }

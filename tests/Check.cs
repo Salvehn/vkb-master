@@ -44,7 +44,7 @@ namespace Rudder
             var chrome=Dashboard.CreateChrome();
             Assert(chrome.CaptionHeight+chrome.ResizeBorderThickness.Top==Dashboard.Caption,"caption boundary");
             var actions=dash.titleActions.Children.OfType<Button>().ToArray();
-            Assert(actions.Length==5 && actions.All(WindowChrome.GetIsHitTestVisibleInChrome),"caption hit testing");
+            Assert(actions.Length==6 && actions.All(WindowChrome.GetIsHitTestVisibleInChrome),"caption hit testing");
             var updates=actions.Single(b=>AutomationProperties.GetName(b)=="Обновления");
             var version=dash.Children.OfType<Canvas>().SelectMany(c=>c.Children.OfType<Border>()).Select(b=>b.Child).OfType<TextBlock>()
                 .Single(t=>t.Text=="v"+ReleasePlan.Current);
@@ -101,6 +101,7 @@ namespace Rudder
             MultiInputTests.Verify();
             LeverTests.Verify();
             DeviceUiTests.Verify();
+            LanguageTests.Verify();
             ModelTests.Verify();
             Test.RunHttp();
             var path=Path.GetFullPath("test-"+Guid.NewGuid().ToString("N")+"/profiles.json");
@@ -154,11 +155,11 @@ namespace Rudder
                     Press(edit,"Сохранить");
                     dash.ShowUpdates();Render(dash,"updates");dash.Dismiss();
                     dash.Go(1);dash.Refresh();Render(dash,"calibration");
-                    IconTests.Verify(dash,12);
+                    IconTests.Verify(dash,13);
                     dash.ShowUpdates();dash.Refresh();
                     Assert(!dash.profiles.IsEnabled && !dash.source.IsEnabled,"modal focus lock");dash.Dismiss();
                     dash.Go(3);dash.Refresh();Render(dash,"game");
-                    IconTests.Verify(dash,12);
+                    IconTests.Verify(dash,13);
                     dash.Confirm("Сбросить отклик?","Для профиля «Основной» будут восстановлены исходные параметры. Калибровка сохранится.","Сбросить",delegate{});
                     Render(dash,"confirmation",1,1320,784);dash.Dismiss();
                 }

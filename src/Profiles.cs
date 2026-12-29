@@ -10,7 +10,7 @@ namespace Rudder
 {
     public sealed class Profile
     {
-        public string Name = "Основной";
+        public string Name = L.T("Основной","Default");
         public double Dead = 2, Edge = 1, Expo = 25, Smooth = 0;
         public bool Inverted;
         public Dictionary<string,Profile> StickAxes;
@@ -86,9 +86,10 @@ namespace Rudder
 
     public sealed class Config
     {
+        public string Language="auto";
         public List<Profile> Profiles = new List<Profile> {
-            new Profile(), new Profile {Name="Вертолёт",Dead=.5,Edge=0,Expo=12,Smooth=10},
-            new Profile {Name="Линейный",Dead=0,Edge=0,Expo=0,Smooth=0} };
+            new Profile(), new Profile {Name=L.T("Вертолёт","Helicopter"),Dead=.5,Edge=0,Expo=12,Smooth=10},
+            new Profile {Name=L.T("Линейный","Linear"),Dead=0,Edge=0,Expo=0,Smooth=0} };
         public int Current;
         public string Axis = "Rx", OutAxis = "Rz";
         public int OutId = 1;
@@ -174,6 +175,8 @@ namespace Rudder
         }
         public void Validate()
         {
+            Language=(Language??"").Trim().ToLowerInvariant();
+            if (Language!="ru" && Language!="en") Language="auto";
             if (Profiles == null) throw new InvalidDataException();
             Profiles = Profiles.Where(p=>p!=null && !String.IsNullOrWhiteSpace(p.Name) && p.Name.Length<=26)
                       .GroupBy(p=>p.Name,StringComparer.OrdinalIgnoreCase).Select(g=>g.First()).ToList();
@@ -206,12 +209,12 @@ namespace Rudder
                     if (new FileInfo(file).Length>1048576) throw new InvalidDataException();
                     var c=new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(file));
                     c.Validate();
-                    if (file!=path) notice="Профили восстановлены из копии";
+                    if (file!=path) notice=L.T("Профили восстановлены из копии","Profiles restored from backup");
                     return c;
                 }
                 catch(Exception) { }
             }
-            notice="Ошибка чтения профилей. Загружены стандартные.";
+            notice=L.T("Ошибка чтения профилей. Загружены стандартные.","Could not read profiles. Defaults loaded.");
             return new Config();
         }
         public void Write(string path)
@@ -229,7 +232,9 @@ namespace Rudder
         {
             var c=GetLimits(a);
             var p=Response;
-            var text=new StringBuilder("Вход HID (%);Код HID;После калибровки (%);Выход без сглаживания (%)\r\n");
+            var text=new StringBuilder(L.T("Вход HID (%);Код HID;После калибровки (%);Выход без сглаживания (%)\r\n",
+                                           "HID input (%),HID code,Calibrated (%),Unsmoothed output (%)\r\n"));
+            string row=L.Russian?"{0:F2};{1};{2:F2};{3:F2}\r\n":"{0:F2},{1},{2:F2},{3:F2}\r\n";
             var points = new SortedSet<int> { c.Left, c.Mid, c.Right };
             for(int i=0;i<=100;i++) points.Add((int)Math.Round(a.Minimum+((double)a.Maximum-a.Minimum)*i/100.0));
             bool lever=Lever;
@@ -237,7 +242,7 @@ namespace Rudder
             foreach(int n in points)
             {
                 double x = c.Normalize(n);
-                text.AppendFormat(CultureInfo.GetCultureInfo("ru-RU"),"{0:F2};{1};{2:F2};{3:F2}\r\n",
+                text.AppendFormat(L.Culture,row,
                     percent(Limits.Defaults(a).Normalize(n)),n,percent(x),percent(p.Response(x)));
             }
             return text.ToString();
@@ -279,17 +284,17 @@ namespace Rudder
             if(Lever)
             {
                 double pct=(n-(double)Result.Low)/span;
-                if(pct>.35 && pct<.65)Hint="Переместите рычаг до упора.";
+                if(pct>.35 && pct<.65)Hint=L.T("Переместите рычаг до упора.","Move the lever to a stop.");
                 else if(Step==1 && (Math.Abs(n-(double)Result.Left)<.4*span ||
-                    (pct>.5)==(Result.Left>(Result.Low+span/2))))Hint="Переместите рычаг к противоположному упору.";
+                    (pct>.5)==(Result.Left>(Result.Low+span/2))))Hint=L.T("Переместите рычаг к противоположному упору.","Move the lever to the opposite stop.");
             }
             else
             {
-                if (Step==0 && Math.Abs((n-(double)Result.Low)/span-.5)>.33) Hint="Центр слишком близко к краю. Проверьте ось.";
-                if (Step==1 && Math.Abs((double)n-Result.Mid)<span*.15) Hint="Доведите ось до первого упора.";
+                if (Step==0 && Math.Abs((n-(double)Result.Low)/span-.5)>.33) Hint=L.T("Центр слишком близко к краю. Проверьте ось.","Center too near the edge. Check the axis.");
+                if (Step==1 && Math.Abs((double)n-Result.Mid)<span*.15) Hint=L.T("Доведите ось до первого упора.","Move to the first stop.");
                 if (Step==2 && (n-(double)Result.Mid)*Math.Sign(Result.Left-(double)Result.Mid)>-span*.15)
-                    Hint="Доведите ось до противоположного упора.";
-                if (Step==3 && Math.Abs(n-(double)Result.Mid)>span*.025) Hint="Верните ось в центр.";
+                    Hint=L.T("Доведите ось до противоположного упора.","Move to the opposite stop.");
+                if (Step==3 && Math.Abs(n-(double)Result.Mid)>span*.025) Hint=L.T("Верните ось в центр.","Recenter the axis.");
             }
             if (Hint.Length>0) { Clear(); return; }
             double tolerance=Math.Max(2,span*(Step==0 || Step==3 ? .004 : .008));
@@ -307,7 +312,7 @@ namespace Rudder
                 {
                     Result.Right=value;
                     Result.Mid=(int)Math.Ceiling((Result.Left+(double)value)/2);
-                    Result.Date=DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+                    Result.Date=DateTime.Now.ToString("dd.MM.yyyy HH:mm",CultureInfo.InvariantCulture);
                     Step=4;
                 }
                 Clear();return;
@@ -315,7 +320,7 @@ namespace Rudder
             if (Step==0) Result.Mid=value;
             if (Step==1) Result.Left=value;
             if (Step==2) Result.Right=value;
-            if (Step==3) Result.Date=DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            if (Step==3) Result.Date=DateTime.Now.ToString("dd.MM.yyyy HH:mm",CultureInfo.InvariantCulture);
             ++Step; Clear();
         }
     }

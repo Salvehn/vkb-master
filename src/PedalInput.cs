@@ -79,7 +79,7 @@ namespace Rudder
         private bool disposed;
         private string selected = "";
         private long sequence, generation;
-        private volatile PedalFrame latest = new PedalFrame(false, "VKB", "Поиск педалей…", 0, null, -1, 0);
+        private volatile PedalFrame latest = new PedalFrame(false, "VKB", L.T("Поиск педалей…","Pedal search…"), 0, null, -1, 0);
 
         public PedalFrame Latest { get { return latest; } }
         internal Action FrameReady;
@@ -104,7 +104,7 @@ namespace Rudder
                 if (disposed || String.Equals(selected, key, StringComparison.OrdinalIgnoreCase)) return;
                 selected = key;
                 ++generation;
-                latest = new PedalFrame(false, "VKB", "Поиск устройства…", sequence, null, -1, 0);
+                latest = new PedalFrame(false, "VKB", L.T("Поиск устройства…","Finding device…"), sequence, null, -1, 0);
                 interrupt.Set();
             }
             Notify();
@@ -117,7 +117,7 @@ namespace Rudder
                 if (disposed) return;
                 disposed = true;
                 ++generation;
-                latest = new PedalFrame(false, "VKB", "Чтение остановлено", sequence, null, -1, 0);
+                latest = new PedalFrame(false, "VKB", L.T("Чтение остановлено","Input stopped"), sequence, null, -1, 0);
                 interrupt.Set();
                 if (worker == null) interrupt.Close();
             }
@@ -171,8 +171,8 @@ namespace Rudder
                     {
                         var devices = new List<PedalDevice>(Discover());
                         PedalDevice d = Choose(devices.ToArray(), key);
-                        if (d == null) Offline(token, key != "" ? "Устройство отключено" :
-                            devices.Count == 0 ? "Подключите VKB по USB" : "Выберите устройство VKB");
+                        if (d == null) Offline(token, key != "" ? L.T("Устройство отключено","Device disconnected") :
+                            devices.Count == 0 ? L.T("Подключите VKB по USB","Connect VKB via USB") : L.T("Выберите устройство VKB","Select a VKB device"));
                         while (d != null && !interrupt.WaitOne(0))
                         {
                             try
@@ -182,17 +182,17 @@ namespace Rudder
                                 ReadDevice(d, token, key == "");
                                 break;
                             }
-                            catch (UnauthorizedAccessException) { Offline(token, "Нет доступа к устройству"); }
-                            catch (TimeoutException) { Offline(token, "Нет данных от устройства"); }
+                            catch (UnauthorizedAccessException) { Offline(token, L.T("Нет доступа к устройству","Device access denied")); }
+                            catch (TimeoutException) { Offline(token, L.T("Нет данных от устройства","No device data")); }
                             catch (InvalidDataException e) { Offline(token, e.Message); }
-                            catch (IOException) { Offline(token, "Связь с устройством потеряна"); }
-                            catch (Win32Exception e) { Offline(token, "Ошибка подключения USB (" + e.NativeErrorCode + ")"); }
+                            catch (IOException) { Offline(token, L.T("Связь с устройством потеряна","Device connection lost")); }
+                            catch (Win32Exception e) { Offline(token, L.T("Ошибка подключения USB (","USB error (") + e.NativeErrorCode + ")"); }
                             // Skip a silent/busy interface for the rest of this pass.
                             devices.Remove(d);
                             d = Choose(devices.ToArray(), key);
                         }
                     }
-                    catch (Exception e) { Offline(token, "Ошибка HID (" + e.GetType().Name + ")"); }
+                    catch (Exception e) { Offline(token, L.T("Ошибка HID (","HID error (") + e.GetType().Name + ")"); }
                     interrupt.WaitOne(900);
                 }
             }
@@ -246,11 +246,11 @@ namespace Rudder
         {
             if (HidP_GetCaps(descriptor, out caps) != HidSuccess || !GameCollection(caps.Page, caps.Usage) ||
                 caps.InputBytes < 2 || caps.InputValues > 1024)
-                throw new InvalidDataException("Неверное описание контроллера HID");
+                throw new InvalidDataException(L.T("Неверное описание контроллера HID","Invalid HID descriptor"));
             var channels = caps.InputValues == 0 ? new List<Channel>() : Channels(descriptor, caps.InputValues, caps.InputBytes);
             extra = new ExtraControls(descriptor, caps);
             if (channels.Count == 0 && !extra.HasButtons && !extra.HasHat)
-                throw new InvalidDataException("Нет игровых осей, кнопок или POV");
+                throw new InvalidDataException(L.T("Нет игровых осей, кнопок или POV","No game axes, buttons or POV"));
             return channels;
         }
 
@@ -262,7 +262,7 @@ namespace Rudder
                 if (file.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
                 Attributes info = new Attributes { Size = Marshal.SizeOf(typeof(Attributes)) };
                 if (!HidD_GetAttributes(file, ref info) || info.Vendor != 0x231D || info.Product != device.Product)
-                    throw new InvalidDataException("Проверьте подключение VKB");
+                    throw new InvalidDataException(L.T("Проверьте подключение VKB","Check the VKB connection"));
                 IntPtr descriptor;
                 if (!HidD_GetPreparsedData(file, out descriptor)) throw new Win32Exception(Marshal.GetLastWin32Error());
                 try
@@ -271,7 +271,7 @@ namespace Rudder
                     ExtraControls extra;
                     var channels = Describe(descriptor, out caps, out extra);
                     if (!channels.Select(c => c.Name).SequenceEqual(device.Axes))
-                        throw new InvalidDataException("Изменилась конфигурация осей");
+                        throw new InvalidDataException(L.T("Изменилась конфигурация осей","Axis layout changed"));
                     Pump(file, device, descriptor, channels, caps.InputBytes, extra, token, automatic);
                 }
                 finally { HidD_FreePreparsedData(descriptor); }
@@ -338,7 +338,7 @@ namespace Rudder
         {
             ValueCaps[] values = new ValueCaps[count];
             if (HidP_GetValueCaps(0, values, ref count, descriptor) != HidSuccess)
-                throw new InvalidDataException("Не удалось прочитать список осей");
+                throw new InvalidDataException(L.T("Не удалось прочитать список осей","Could not read the axis list"));
             List<Channel> channels = new List<Channel>();
             for (int i = 0; i < count; ++i)
             {
@@ -358,7 +358,7 @@ namespace Rudder
                     int bytes = (slots * cap.Bits + 7) / 8;
                     int index = cap.DataIndex + u - cap.Usage;
                     if (index > UInt16.MaxValue || bytes > packetLength || channels.Count + slots > UInt16.MaxValue)
-                        throw new InvalidDataException("Неверная длина данных осей HID");
+                        throw new InvalidDataException(L.T("Неверная длина данных осей HID","Invalid HID axis data length"));
                     var packed = slots == 1 ? null : new PackedValues { Bytes = new byte[bytes] };
                     for (int j = 0; j < slots; ++j)
                         channels.Add(new Channel { Name = name, Usage = (ushort)u, Caps = cap,
@@ -522,15 +522,15 @@ namespace Rudder
                           int length, ExtraControls extra, long token, bool automatic)
         {
             bool panel = channels.Count == 0;
-            string status = !panel ? "Подключено" : !extra.HasButtons ? "Подключено · POV" :
-                            extra.HasHat ? "Подключено · кнопки и POV" : "Подключено · кнопки";
+            string status = !panel ? L.T("Подключено","Connected") : !extra.HasButtons ? L.T("Подключено · POV","Connected · POV") :
+                            extra.HasHat ? L.T("Подключено · кнопки и POV","Connected · buttons + POV") : L.T("Подключено · кнопки","Connected · buttons");
             string primary = device.SuggestedAxis;
             byte[] packet = new byte[length];
             HidData[] indexed = null;
             if (channels.Any(c => c.Indexed))
             {
                 uint size = HidP_MaxDataListLength(0, descriptor);
-                if (size == 0 || size > 65536) throw new InvalidDataException("Неверные индексы осей HID");
+                if (size == 0 || size > 65536) throw new InvalidDataException(L.T("Неверные индексы осей HID","Invalid HID axis indices"));
                 indexed = new HidData[size];
             }
             AxisSample[] samples = new AxisSample[channels.Count];

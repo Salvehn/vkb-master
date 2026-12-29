@@ -16,17 +16,17 @@ namespace Rudder
         private bool disposed;
         private volatile bool available;
         private volatile bool active;
-        private volatile string status;
+        private volatile Func<string> status;
 
         // Presence of the installed interface. Only Start runs native vJoy code.
         public bool Available { get { return available; } }
         public bool Active { get { return active; } }
-        public string Status { get { return status; } }
+        public string Status { get { return status(); } }
 
         public VirtualOutput()
         {
             available = InstalledLibrary() != null;
-            status = available ? "vJoy готов к подключению" : "vJoy не установлен";
+            status = ()=>available ? L.T("vJoy готов к подключению","vJoy ready") : L.T("vJoy не установлен","vJoy not installed");
         }
 
         private static string InstalledLibrary()
@@ -50,7 +50,7 @@ namespace Rudder
             catch (System.Security.SecurityException) { return null; }
         }
 
-        private bool Fail(string message)
+        private bool Fail(Func<string> message)
         {
             status = message;
             return false;
@@ -62,9 +62,9 @@ namespace Rudder
             {
                 if (disposed) return false;
                 Stop();
-                if (id < 1 || id > 16) return Fail("Выберите vJoy от 1 до 16");
+                if (id < 1 || id > 16) return Fail(()=>L.T("Выберите vJoy от 1 до 16","Select vJoy ID 1–16"));
                 int index = Array.FindIndex(Names, n => String.Equals(n, axis, StringComparison.OrdinalIgnoreCase));
-                if (index < 0) return Fail("Выберите ось vJoy");
+                if (index < 0) return Fail(()=>L.T("Выберите ось vJoy","Pick a vJoy axis"));
 
                 try
                 {
@@ -72,46 +72,46 @@ namespace Rudder
                     {
                         string path = InstalledLibrary();
                         available = path != null;
-                        if (!available) return Fail("vJoy не установлен");
+                        if (!available) return Fail(()=>L.T("vJoy не установлен","vJoy not installed"));
                         // Keep one module reference for the process lifetime. vJoy runs
                         // its own notification thread after the first acquisition.
                         if (module == IntPtr.Zero)
                             module = LoadLibraryExW(path, IntPtr.Zero, 0x100 | 0x800); // DLL_LOAD_DIR | SYSTEM32
-                        if (module == IntPtr.Zero) return Fail("Ошибка загрузки vJoy x64");
+                        if (module == IntPtr.Zero) return Fail(()=>L.T("Ошибка загрузки vJoy x64","Cannot load vJoy x64"));
                         api = new Native(module);
                     }
 
-                    if (api.Enabled() == 0) return Fail("Драйвер vJoy отключён");
+                    if (api.Enabled() == 0) return Fail(()=>L.T("Драйвер vJoy отключён","vJoy driver disabled"));
                     ushort library, driver;
                     if (api.Match(out library, out driver) == 0)
-                        return Fail("Версии vJoy и драйвера различаются");
+                        return Fail(()=>L.T("Версии vJoy и драйвера различаются","vJoy driver version mismatch"));
 
                     device = (uint)id;
                     usage = (uint)(0x30 + index);
-                    string label = "vJoy №" + id;
+                    Func<string> label = ()=>L.T("vJoy №","vJoy #") + id;
                     switch (api.State(device))
                     {
                         case 1: break; // VJD_STAT_FREE
-                        case 0: case 2: return Fail(label + " занят");
-                        case 3: return Fail(label + " не настроен");
-                        default: return Fail(label + " недоступен");
+                        case 0: case 2: return Fail(()=>label() + L.T(" занят"," busy"));
+                        case 3: return Fail(()=>label() + L.T(" не настроен"," not set up"));
+                        default: return Fail(()=>label() + L.T(" недоступен"," offline"));
                     }
                     // Some vJoy builds return negative error codes from GetVJDAxisExist.
                     if (api.Exists(device, usage) <= 0 ||
                         api.Min(device, usage, out low) <= 0 ||
                         api.Max(device, usage, out high) <= 0 || high <= low)
-                        return Fail(label + " без оси " + Names[index]);
+                        return Fail(()=>label() + L.T(" без оси "," lacks ") + Names[index]);
 
-                    if (api.Acquire(device) == 0) return Fail("Не удалось занять " + label);
+                    if (api.Acquire(device) == 0) return Fail(()=>L.T("Не удалось занять ","Could not open ") + label());
                     active = true;
                     if (!Send(0)) return false;
-                    status = label + " · " + Names[index] + " · Включено";
+                    status = ()=>label() + " · " + Names[index] + L.T(" · Включено"," · On");
                     return true;
                 }
                 catch (Exception)
                 {
                     Stop();
-                    return Fail("Ошибка интерфейса vJoy");
+                    return Fail(()=>L.T("Ошибка интерфейса vJoy","vJoy interface error"));
                 }
             }
         }
@@ -134,7 +134,7 @@ namespace Rudder
                 }
                 catch (Exception) { }
                 Stop();
-                return Fail("Связь с vJoy потеряна");
+                return Fail(()=>L.T("Связь с vJoy потеряна","vJoy connection lost"));
             }
         }
 
@@ -148,8 +148,8 @@ namespace Rudder
                 try { centered = api.Set(Position(0), device, usage) != 0; }
                 catch (Exception) { }
                 try { api.Release(device); }
-                catch (Exception) { status = "Ошибка отключения vJoy"; return; }
-                status = centered ? "Вывод vJoy выключен" : "Не удалось вернуть ось в центр";
+                catch (Exception) { status = ()=>L.T("Ошибка отключения vJoy","vJoy disconnect failed"); return; }
+                status = ()=>centered ? L.T("Вывод vJoy выключен","vJoy output off") : L.T("Не удалось вернуть ось в центр","Could not center the axis");
             }
         }
 

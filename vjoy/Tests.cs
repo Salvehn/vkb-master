@@ -18,6 +18,7 @@ class OutputTests
     }
     static int Main()
     {
+        L.Apply("ru");
         try {
             using (var missing = new VirtualOutput()) {
                 if (missing.Available) throw new Exception("Stop: actual vJoy may be present");

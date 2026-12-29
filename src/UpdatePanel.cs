@@ -23,7 +23,8 @@ namespace Rudder
         UpdateState stage;
         ReleasePlan plan;
         ReleaseFile artifact;
-        string localUpdate, failure;
+        string localUpdate;
+        Func<string> failure;
         long bytes;
         double rate;
         DateTime nextCheck;
@@ -32,7 +33,7 @@ namespace Rudder
         CancellationTokenSource ending=new CancellationTokenSource();
         readonly ReleaseHttp http=new ReleaseHttp();
         bool UpdateBusy {get{return wizard!=null || engine.Active || installer!=null;}}
-        static string MB(double value) {return (value/1048576).ToString("F1")+" МБ";}
+        static string MB(double value) {return (value/1048576).ToString("F1",L.Culture)+L.T(" МБ"," MB");}
         void InitUpdates(bool live)
         {
             backgroundChecks=live;
@@ -51,60 +52,60 @@ namespace Rudder
         }
         internal void ShowUpdates()
         {
-            if(wizard!=null){Notice("Завершите или отмените калибровку");return;}
-            var c=Dialog("Обновления",376);
+            if(wizard!=null){Notice(L.T("Завершите или отмените калибровку","Finish or cancel calibration"));return;}
+            var c=Dialog(L.T("Обновления","Updates"),376);
             updateCard=c;
-            Text(c,"VKB Master   ·   "+ReleasePlan.Current+"   ·   "+(installed?"Установленная версия":"Переносимая версия"),28,63,455,14,Ink.Soft);
+            Text(c,"VKB Master   ·   "+ReleasePlan.Current+"   ·   "+(installed?L.T("Установленная версия","Installed version"):L.T("Переносимая версия","Portable version")),28,63,455,14,Ink.Soft);
             Box(c,28,101,452,1,Ink.Grey);
             updateName=Text(c,"",28,120,454,18,Ink.Paper,true);
             updateDetails=Text(c,"",28,157,454,14,Ink.Soft,false,false,TextAlignment.Left,68);
             Box(c,28,234,452,4,Ink.Grey,2);
             updateBar=Box(c,28,234,0,4,Ink.Hot,2);
             transfer=Text(c,"",28,249,453,13,Ink.Soft);
-            Click(c,"Закрыть",28,302,103,42,Dismiss);
-            Click(c,ExternalLink("Релизы"),139,302,100,42,delegate{OpenLink(ReleasePlan.Releases+"/latest");},false,true,"Релизы на GitHub");
-            updateAction=Click(c,"Проверить",247,302,233,42,UpdateAction,true);
+            Click(c,L.T("Закрыть","Close"),28,302,103,42,Dismiss);
+            Click(c,ExternalLink(L.T("Релизы","Releases")),139,302,100,42,delegate{OpenLink(ReleasePlan.Releases+"/latest");},false,true,L.T("Релизы на GitHub","GitHub releases"));
+            updateAction=Click(c,L.T("Проверить","Check"),247,302,233,42,UpdateAction,true);
             PaintUpdate();
         }
         void OpenLink(string url)
         {
             try {Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
-            catch(Exception){ Notice("Не удалось открыть ссылку"); }
+            catch(Exception){ Notice(L.T("Не удалось открыть ссылку","Couldn’t open the link")); }
         }
         void PaintUpdate()
         {
             bool found=stage==UpdateState.Available || stage==UpdateState.Ready;
             updateButton.Foreground=Ink.B(found?Ink.Hot:Ink.Soft);
-            updateButton.Content=IconText(RefreshIcon,found?"Новая версия":stage==UpdateState.Downloading?"Загрузка…":"Обновления");
+            updateButton.Content=IconText(RefreshIcon,found?L.T("Новая версия","New version"):stage==UpdateState.Downloading?L.T("Загрузка…","Downloading…"):L.T("Обновления","Updates"));
             if(updateCard==null || !shade.Children.Contains(updateCard.Parent as UIElement)) return;
-            string name="Проверка версий",detail="Автоматическая проверка через GitHub при запуске и затем каждые шесть часов. Скачивание начинается только по вашей команде.";
-            string caption="Проверить",info="Канал обновлений   ·   Стабильный";
+            string name=L.T("Проверка версий","Update check"),detail=L.T("Автоматическая проверка через GitHub при запуске и затем каждые шесть часов. Скачивание начинается только по вашей команде.","VKB Master checks GitHub at startup and every six hours. Downloads start only when you choose.");
+            string caption=L.T("Проверить","Check"),info=L.T("Канал обновлений   ·   Стабильный","Update channel   ·   Stable");
             bool enabled=true;
             switch(stage)
             {
                 case UpdateState.Checking:
-                    name="Проверяем GitHub Releases…";caption="Проверка…";enabled=false;break;
+                    name=L.T("Проверяем GitHub Releases…","Checking GitHub releases…");caption=L.T("Проверка…","Checking…");enabled=false;break;
                 case UpdateState.Current:
-                    name="У вас актуальная версия";
-                    detail="Проверка завершена. Подпись манифеста подтверждена. Следующая проверка пройдёт автоматически.";
-                    caption="Проверить ещё раз";break;
+                    name=L.T("У вас актуальная версия","You’re up to date");
+                    detail=L.T("Проверка завершена. Подпись манифеста подтверждена. Следующая проверка пройдёт автоматически.","Manifest signature verified. The next check is automatic.");
+                    caption=L.T("Проверить ещё раз","Check again");break;
                 case UpdateState.Available:
-                    name="Доступна версия "+plan.Version;
-                    detail=installed?"После загрузки вы сможете установить обновление с перезапуском. Профили сохранятся.":"Скачайте проверенный EXE. Чтобы перейти на новую версию, закройте текущую и замените файл. Профили сохранятся.";
-                    caption="Скачать  ·  "+MB(artifact.size);info="Подпись манифеста подтверждена";break;
+                    name=L.T("Доступна версия ","New version ")+plan.Version;
+                    detail=installed?L.T("После загрузки вы сможете установить обновление с перезапуском. Профили сохранятся.","After downloading, choose “Update and restart”. Your profiles will be kept."):L.T("Скачайте проверенный EXE. Чтобы перейти на новую версию, закройте текущую и замените файл. Профили сохранятся.","Download the verified EXE. Close the app and replace the old EXE. Your profiles will be kept.");
+                    caption=L.T("Скачать  ·  ","Download  ·  ")+MB(artifact.size);info=L.T("Подпись манифеста подтверждена","Manifest signature verified");break;
                 case UpdateState.Downloading:
-                    name="Загружаем версию "+plan.Version;
-                    detail="После загрузки сверим размер файла и контрольную сумму SHA-256 с подписанным манифестом.";
-                    caption="Отменить";info=MB(bytes)+" из "+MB(artifact.size)+"   ·   "+MB(rate)+"/с";break;
+                    name=L.T("Загружаем версию ","Downloading ")+plan.Version;
+                    detail=L.T("После загрузки сверим размер файла и контрольную сумму SHA-256 с подписанным манифестом.","We’ll check the file size and SHA-256 against the signed manifest.");
+                    caption=L.T("Отменить","Cancel");info=MB(bytes)+L.T(" из "," of ")+MB(artifact.size)+"   ·   "+MB(rate)+L.T("/с","/s");break;
                 case UpdateState.Ready:
-                    name="Версия "+plan.Version+" готова";
-                    detail=installed?(UpdateBusy?"Завершите калибровку или установку драйвера и отключите вывод в игру, чтобы обновиться.":"Программа сохранит настройки, закроется и запустится снова после установки."):"Откройте папку, закройте текущую версию и замените старую программу скачанным EXE. Ваши профили сохранятся.";
-                    caption=installed?"Обновить и перезапустить":"Открыть папку";
-                    enabled=!installed || !UpdateBusy;info="Подпись, размер и SHA-256 проверены";break;
+                    name=String.Format(L.Culture,L.T("Версия {0} готова","Version {0} ready"),plan.Version);
+                    detail=installed?(UpdateBusy?L.T("Завершите калибровку или установку драйвера и отключите вывод в игру, чтобы обновиться.","Finish calibration or driver setup and stop game output before updating."):L.T("Программа сохранит настройки, закроется и запустится снова после установки.","The app will save settings, close and restart after installation.")):L.T("Откройте папку, закройте текущую версию и замените старую программу скачанным EXE. Ваши профили сохранятся.","Open the folder, close the app and replace the old EXE with the download. Your profiles will be kept.");
+                    caption=installed?L.T("Обновить и перезапустить","Update and restart"):L.T("Открыть папку","Open folder");
+                    enabled=!installed || !UpdateBusy;info=L.T("Подпись, размер и SHA-256 проверены","Signature, size and SHA-256 verified");break;
                 case UpdateState.Error:
-                    name="Обновление не завершено";detail=failure;caption="Повторить проверку";break;
+                    name=L.T("Обновление не завершено","Update incomplete");detail=failure();caption=L.T("Повторить проверку","Retry");break;
                 case UpdateState.Installing:
-                    name="Начинаем установку…";detail="После установки программа запустится снова.";caption="Установка…";enabled=false;break;
+                    name=L.T("Начинаем установку…","Starting setup…");detail=L.T("После установки программа запустится снова.","The app will restart after setup.");caption=L.T("Установка…","Installing…");enabled=false;break;
             }
             updateAction.Content=caption;updateAction.IsEnabled=enabled;
             updateName.Text=name;updateDetails.Text=detail;transfer.Text=info;
@@ -123,10 +124,10 @@ namespace Rudder
         {
             stage=UpdateState.Error;
             if(ex is CryptographicException || ex is InvalidDataException || ex is FormatException || ex is ArgumentException)
-                failure="Не удалось проверить подлинность или целостность обновления. Установка отменена.";
+                failure=()=>L.T("Не удалось проверить подлинность или целостность обновления. Установка отменена.","Update verification failed. Installation canceled.");
             else if(ex is UnauthorizedAccessException)
-                failure="Нет доступа к папке обновлений. Проверьте права на запись.";
-            else failure="Не удалось получить или открыть файлы обновления. Проверьте подключение к GitHub и повторите попытку.";
+                failure=()=>L.T("Нет доступа к папке обновлений. Проверьте права на запись.","Can’t write to the update folder. Check permissions.");
+            else failure=()=>L.T("Не удалось получить или открыть файлы обновления. Проверьте подключение к GitHub и повторите попытку.","Couldn’t download or open the update. Check your connection to GitHub and try again.");
             if(!disposed)PaintUpdate();
         }
         async void CheckRelease()
@@ -200,7 +201,7 @@ namespace Rudder
                     }
                     if(dirty) SaveNow();
                     if(dirty || !ReleasePlan.Installed() || UpdateBusy)
-                    {updateDetails.Text="Не удалось сохранить профиль или приложение занято.";return;}
+                    {updateDetails.Text=L.T("Не удалось сохранить профиль или приложение занято.","Couldn’t save the profile or the app is busy.");return;}
                     using(var current=Process.GetCurrentProcess())
                     using(var child=Process.Start(new ProcessStartInfo(localUpdate,"/S /UPDATE /PID="+current.Id){
                         UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(localUpdate)}))

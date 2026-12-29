@@ -41,9 +41,9 @@ namespace Rudder
             led.Background=Ink.B(f.Connected?Ink.Mint:Ink.Muted);
             connection.Foreground=Ink.B(f.Connected?Ink.Mint:Ink.Soft);
             string label=f.Connected?f.DeviceName:f.Status;
-            if(compactStatus)label=f.Connected?"Подключено":"Нет связи";
+            if(compactStatus)label=f.Connected?L.T("Подключено","Connected"):L.T("Нет связи","Offline");
             connection.Text=label;
-            deviceButton.ToolTip=f.Connected?f.DeviceName+"  ·  "+f.UsbId+"\nВыбрать устройство и ось":f.Status+"\nВыбрать устройство VKB";
+            deviceButton.ToolTip=f.Connected?f.DeviceName+"  ·  "+f.UsbId+L.T("\nВыбрать устройство и ось","\nSelect a device and axis"):f.Status+L.T("\nВыбрать устройство VKB","\nSelect a VKB device");
         }
 
         void HandleDevice(PedalFrame previous)
@@ -99,9 +99,9 @@ namespace Rudder
         internal async void ShowDevices()
         {
             if(wizard!=null)return;
-            var card=deviceCard=Dialog("Устройства VKB",220);
-            Text(card,"Ищем игровые контроллеры USB…",28,75,452,15,Ink.Soft);
-            Click(card,"Отмена",340,148,140,42,Dismiss);
+            var card=deviceCard=Dialog(L.T("Устройства VKB","VKB devices"),220);
+            Text(card,L.T("Ищем игровые контроллеры USB…","Finding USB controllers…"),28,75,452,15,Ink.Soft);
+            Click(card,L.T("Отмена","Cancel"),340,148,140,42,Dismiss);
             try
             {
                 var devices=await Task.Run(()=>PedalInput.Discover());
@@ -109,22 +109,22 @@ namespace Rudder
             }
             catch(Exception)
             {
-                if(!disposed && deviceCard==card){Dismiss();Notice("Не удалось прочитать список устройств VKB");}
+                if(!disposed && deviceCard==card){Dismiss();Notice(L.T("Не удалось прочитать список устройств VKB","Couldn’t list VKB devices"));}
             }
         }
 
         internal void DeviceList(PedalDevice[] devices)
         {
-            var card=deviceCard=Dialog("Устройства VKB",524,840);
-            Click(card,IconText(RefreshIcon,"Обновить",16),676,16,136,36,ShowDevices,false,true,"Обновить список");
-            Text(card,"Источник сигнала",380,69,432,14,Ink.Soft);
-            var choice=deviceChoice=Combo(card,380,95,432,"Выберите контроллер VKB");
+            var card=deviceCard=Dialog(L.T("Устройства VKB","VKB devices"),524,840);
+            Click(card,IconText(RefreshIcon,L.T("Обновить","Refresh"),16),676,16,136,36,ShowDevices,false,true,L.T("Обновить список","Refresh list"));
+            Text(card,L.T("Источник сигнала","Input device"),380,69,432,14,Ink.Soft);
+            var choice=deviceChoice=Combo(card,380,95,432,L.T("Выберите контроллер VKB","Select a VKB controller"));
             var list=devices.Select(d=>d.Name+"   ·   "+d.UsbId+
                 (devices.Count(o=>o.UsbId==d.UsbId)>1?"   /   "+d.Key.Substring(0,5):"")).ToList();
-            list.Insert(0,"Автовыбор   ·   Отдельные педали VKB");
+            list.Insert(0,L.T("Автовыбор   ·   Отдельные педали VKB","Auto   ·   Standalone VKB pedals"));
             int initial=Array.FindIndex(devices,d=>d.Key==cfg.PreferredDevice)+1;
             bool absent=initial==0 && cfg.PreferredDevice!="";
-            if(absent){initial=list.Count;list.Add("Выбранное устройство отключено");}
+            if(absent){initial=list.Count;list.Add(L.T("Выбранное устройство отключено","Selected device disconnected"));}
             choice.ItemsSource=list;
             var surface=Box(card,28,69,324,359,Ink.Black,11,Ink.Border);
             surface.Background=StudioSurface();
@@ -132,24 +132,24 @@ namespace Rudder
             var title=Text(card,"",380,159,432,18,Ink.Paper,true);
             var meta=Text(card,"",380,191,432,14,Ink.Hot,true,true);
             var axes=Text(card,"",380,219,432,14,Ink.Soft,false,false,TextAlignment.Left,44);
-            Text(card,"Назначение",380,273,222,14,Ink.Soft);
-            Text(card,"Входная ось",622,273,190,14,Ink.Soft);
-            var role=roleChoice=Combo(card,380,298,226,"Общий контроллер можно использовать и для педалей");
-            role.ItemsSource=new[]{"Педали","Джойстик / РУД / панель"};
-            var axis=axisChoice=Combo(card,622,298,190,"Ось можно поменять и после подключения");
+            Text(card,L.T("Назначение","Device type"),380,273,222,14,Ink.Soft);
+            Text(card,L.T("Входная ось","Input axis"),622,273,190,14,Ink.Soft);
+            var role=roleChoice=Combo(card,380,298,226,L.T("Общий контроллер можно использовать и для педалей","A shared controller can also handle pedals"));
+            role.ItemsSource=new[]{L.T("Педали","Pedals"),L.T("Джойстик / РУД / панель","Stick / throttle / panel")};
+            var axis=axisChoice=Combo(card,622,298,190,L.T("Ось можно поменять и после подключения","You can change the axis later"));
             var help=Text(card,"",380,357,432,14,Ink.Soft,false,false,TextAlignment.Left,70);
-            var modelLabel=Text(card,"Модель педалей",380,393,164,14,Ink.Soft);
-            var model=modelChoice=Combo(card,555,384,257,"Меняет иллюстрацию педалей. Ось и калибровка сохраняются.");
-            model.ItemsSource=new[]{"Авто","T-Rudder Mk.IV","T-Rudder Mk.V"};
+            var modelLabel=Text(card,L.T("Модель педалей","Pedal model"),380,393,164,14,Ink.Soft);
+            var model=modelChoice=Combo(card,555,384,257,L.T("Меняет иллюстрацию педалей. Ось и калибровка сохраняются.","Changes the image only. Keeps the axis and calibration."));
+            model.ItemsSource=new[]{L.T("Авто","Auto"),"T-Rudder Mk.IV","T-Rudder Mk.V"};
             Box(card,28,448,784,1,Ink.Border);
-            Click(card,"Отмена",28,466,120,38,Dismiss);
+            Click(card,L.T("Отмена","Cancel"),28,466,120,38,Dismiss);
             PedalDevice chosen=null;
-            browseModels=Click(card,IconText("M2,8 V2 H8 M14,2 H20 V8 M20,14 V20 H14 M8,20 H2 V14","Все модели",15),95,374,190,38,
-                delegate{ShowGallery(card,art.Family);},false,true,"Все модели");
+            browseModels=Click(card,IconText("M2,8 V2 H8 M14,2 H20 V8 M20,14 V20 H14 M8,20 H2 V14",L.T("Все модели","All models"),15),95,374,190,38,
+                delegate{ShowGallery(card,art.Family);},false,true,L.T("Все модели","All models"));
             surface.Cursor=System.Windows.Input.Cursors.Hand;
             surface.MouseLeftButtonUp+=delegate{ShowGallery(card,art.Family);};
-            surface.ToolTip="Рассмотреть модели VKB";
-            var apply=applyDevice=Click(card,"Применить",588,466,224,38,delegate{
+            surface.ToolTip=L.T("Рассмотреть модели VKB","Browse VKB models");
+            var apply=applyDevice=Click(card,L.T("Применить","Apply"),588,466,224,38,delegate{
                 if(choice.SelectedIndex>devices.Length || choice.SelectedIndex<0)return;
                 if(chosen!=null && model.Visibility==Visibility.Visible)
                 {
@@ -173,16 +173,16 @@ namespace Rudder
                 bool stick=role.SelectedIndex==1;
                 string[] ids=chosen==null?new string[0]:chosen.Axes;
                 string current=chosen==null?"":cfg.AxisFor(chosen,stick);
-                axis.ItemsSource=new[]{ids.Length==0?"—":"Найти по движению"}.Concat(ids).ToArray();
+                axis.ItemsSource=new[]{ids.Length==0?"—":L.T("Найти по движению","Detect by motion")}.Concat(ids).ToArray();
                 axis.SelectedIndex=Array.IndexOf(ids,current)+1;
                 axis.IsEnabled=ids.Length>0;
                 help.Text=chosen==null?(choice.SelectedIndex==0?
-                    "Автопоиск ждёт отдельные педали. Для джойстика, РУД или общего BlackBox выберите устройство в списке.":
-                    "Подключите контроллер и обновите список или выберите другой источник."):
-                    ids.Length==0?"Устройство без осей. На вкладке «Диагностика» можно проверить кнопки и переключатель POV.":
-                    stick?"Отклик и калибровка сохраняются отдельно для каждой оси. Для тяги выберите «Рычаг без центра» в «Калибровке».":
-                    !chosen.Dedicated?"Выберите ось педалей или найдите её по движению.":
-                    "Проверьте ось по движению педалей.";
+                    L.T("Автопоиск ждёт отдельные педали. Для джойстика, РУД или общего BlackBox выберите устройство в списке.","Auto detects standalone pedals. Select a stick, throttle or shared BlackBox from the list."):
+                    L.T("Подключите контроллер и обновите список или выберите другой источник.","Connect the controller and refresh, or pick another device.")):
+                    ids.Length==0?L.T("Устройство без осей. На вкладке «Диагностика» можно проверить кнопки и переключатель POV.","This device has no axes. Test its buttons and POV hat in Diagnostics."):
+                    stick?L.T("Отклик и калибровка сохраняются отдельно для каждой оси. Для тяги выберите «Рычаг без центра» в «Калибровке».","Response and calibration are saved per axis. For throttles, select “Uncentered lever” in Calibration."):
+                    !chosen.Dedicated?L.T("Выберите ось педалей или найдите её по движению.","Select the pedal axis or detect it by motion."):
+                    L.T("Проверьте ось по движению педалей.","Move the pedals to check the axis.");
                 preview();
             };
             role.SelectionChanged+=delegate{setAxes();};
@@ -199,10 +199,10 @@ namespace Rudder
                 role.SelectedIndex=panel || (role.IsEnabled && (chosen.Key==cfg.BoundDevice?cfg.Stick:!chosen.Dedicated))?1:0;
                 bool mkV;
                 model.SelectedIndex=chosen!=null && cfg.PedalVersions.TryGetValue(chosen.Key,out mkV)?(mkV?2:1):0;
-                title.Text=chosen==null?"Ожидание устройства":chosen.Name;
+                title.Text=chosen==null?L.T("Ожидание устройства","Waiting for device"):chosen.Name;
                 title.ToolTip=title.Text;
-                meta.Text=chosen==null?"USB HID":chosen.UsbId+"   ·   "+(chosen.Dedicated?"Педали":"Контроллер");
-                axes.Text=chosen==null?"Подключите VKB по USB":panel?"Кнопки и POV":String.Join("   ",chosen.Axes);
+                meta.Text=chosen==null?"USB HID":chosen.UsbId+"   ·   "+(chosen.Dedicated?L.T("Педали","Pedals"):L.T("Контроллер","Controller"));
+                axes.Text=chosen==null?L.T("Подключите VKB по USB","Connect VKB via USB"):panel?L.T("Кнопки и POV","Buttons & POV"):String.Join("   ",chosen.Axes);
                 axes.ToolTip=axes.Text;
                 setAxes();
             };
@@ -235,16 +235,16 @@ namespace Rudder
         {
             if(wizard!=null || !reading.Frame.Connected || reading.Frame.Axes.Length==0)return;
             engine.Stop();
-            var card=Dialog("Поиск оси",332);
-            Text(card,cfg.Stick?"Переместите одну ось от упора до упора. Не трогайте остальные органы управления.":
-                "Нажмите по очереди левую и правую педаль до упора. Не двигайте джойстик и рычаги.",28,65,452,15,Ink.Soft,false,false,TextAlignment.Left,64);
+            var card=Dialog(L.T("Поиск оси","Detect axis"),332);
+            Text(card,cfg.Stick?L.T("Переместите одну ось от упора до упора. Не трогайте остальные органы управления.","Move one axis through its full range. Keep other controls still."):
+                L.T("Нажмите по очереди левую и правую педаль до упора. Не двигайте джойстик и рычаги.","Fully press each pedal in turn. Keep the stick and levers still."),28,65,452,15,Ink.Soft,false,false,TextAlignment.Left,64);
             motionTitle=Text(card,"",28,132,452,18,Ink.Paper,true);
             Box(card,28,171,452,5,Ink.Grey,2);
             motionBar=Box(card,28,171,0,5,Ink.Hot,2);
             motionDetails=Text(card,"",28,192,452,14,Ink.Soft,false,false,TextAlignment.Left,52);
-            Click(card,"Отмена",28,262,103,42,Dismiss);
-            Click(card,"Сначала",141,262,107,42,ShowAxisMotion,false,true);
-            applyMotion=Click(card,"Выбрать",258,262,222,42,delegate{
+            Click(card,L.T("Отмена","Cancel"),28,262,103,42,Dismiss);
+            Click(card,L.T("Сначала","Restart"),141,262,107,42,ShowAxisMotion,false,true);
+            applyMotion=Click(card,L.T("Выбрать","Select"),258,262,222,42,delegate{
                 var id=motionScan.Candidate;
                 if(id=="" || motionDevice!=engine.Last.Frame.DeviceKey)return;
                 Dismiss();ChooseAxis(id);UpdateCalibration();
@@ -261,11 +261,11 @@ namespace Rudder
             motionScan.Observe(reading.Frame.Axes);
             string hit=motionScan.Candidate;
             applyMotion.IsEnabled=hit!="";
-            applyMotion.Content=hit==""?"Выбрать":"Выбрать "+hit;
+            applyMotion.Content=hit==""?L.T("Выбрать","Select"):L.T("Выбрать ","Select ")+hit;
             motionBar.Width=452*motionScan.Progress;
-            motionTitle.Text=motionScan.Ambiguous?"Двигаются несколько осей":hit==""?"Ожидаем движение…":"Найдена ось "+hit;
-            motionDetails.Text=motionScan.Ambiguous?"Повторите поиск только с одной осью или укажите её вручную.":
-                hit==""?"Для распознавания нужен ход не менее 35 %.":"Проверьте полный ход и подтвердите выбор.";
+            motionTitle.Text=motionScan.Ambiguous?L.T("Двигаются несколько осей","Multiple axes moving"):hit==""?L.T("Ожидаем движение…","Waiting for motion…"):L.T("Найдена ось ","Detected axis ")+hit;
+            motionDetails.Text=motionScan.Ambiguous?L.T("Повторите поиск только с одной осью или укажите её вручную.","Move just one axis and retry, or select it manually."):
+                hit==""?L.T("Для распознавания нужен ход не менее 35 %.","Move at least 35% of the full range."):L.T("Проверьте полный ход и подтвердите выбор.","Check the full range and confirm.");
         }
     }
 }
