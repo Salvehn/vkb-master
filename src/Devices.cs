@@ -18,18 +18,19 @@ namespace Rudder
         string motionDevice,awaitMotion;
         long motionSequence;
 
-        static string Family(PedalDevice d)
+        internal static string Family(PedalDevice d)
         {
             if(d==null)return "generic";
             string n=d.Name.ToUpperInvariant().Replace(" ","");
             if(d.Dedicated)return "pedals";
             if(n.Contains("STECS"))return "stecs";
             if(n.Contains("GUNFIGHTER") || n.Contains("MCG"))return "gunfighter";
-            if(n.Contains("GLADIATOR") || n.Contains("NXT"))return "gladiator";
+            if(n.Contains("GLADIATOR"))return "gladiator";
             if(n.Contains("THQ"))return "gnx";
             if(n.Contains("SEM"))return "sem";
             if(n.Contains("FSM"))return "fsm";
             if(n.Contains("GNX"))return d.Axes.Length==0?"sem":"gnx";
+            if(n.Contains("NXT"))return "gladiator";
             return "generic";
         }
 
@@ -114,10 +115,10 @@ namespace Rudder
 
         internal void DeviceList(PedalDevice[] devices)
         {
-            var card=deviceCard=Dialog("Устройства VKB",510);
-            Click(card,IconText(RefreshIcon,"Обновить",15),354,17,134,36,ShowDevices,false,true,"Обновить список");
-            Text(card,"Источник сигнала",28,69,452,14,Ink.Soft);
-            var choice=deviceChoice=Combo(card,28,95,452,"Выберите контроллер VKB");
+            var card=deviceCard=Dialog("Устройства VKB",524,840);
+            Click(card,IconText(RefreshIcon,"Обновить",16),676,16,136,36,ShowDevices,false,true,"Обновить список");
+            Text(card,"Источник сигнала",380,69,432,14,Ink.Soft);
+            var choice=deviceChoice=Combo(card,380,95,432,"Выберите контроллер VKB");
             var list=devices.Select(d=>d.Name+"   ·   "+d.UsbId+
                 (devices.Count(o=>o.UsbId==d.UsbId)>1?"   /   "+d.Key.Substring(0,5):"")).ToList();
             list.Insert(0,"Автовыбор   ·   Отдельные педали VKB");
@@ -125,21 +126,27 @@ namespace Rudder
             bool absent=initial==0 && cfg.PreferredDevice!="";
             if(absent){initial=list.Count;list.Add("Выбранное устройство отключено");}
             choice.ItemsSource=list;
-            Box(card,28,151,452,126,Ink.Black,9);
-            var art=Place(card,new HardwareArt(),36,158,134,112);
-            var pedal=Place(card,new PedalArt(),36,158,134,112);
-            var title=Text(card,"",185,168,278,16,Ink.Paper,true);
-            var meta=Text(card,"",185,199,278,13,Ink.Hot,true,true);
-            var axes=Text(card,"",185,225,279,13,Ink.Soft,false,false,TextAlignment.Left,44);
-            Text(card,"Назначение",28,298,238,14,Ink.Soft);
-            Text(card,"Входная ось",283,298,197,14,Ink.Soft);
-            var role=roleChoice=Combo(card,28,323,239,"Общий контроллер можно использовать и для педалей");
+            var surface=Box(card,28,69,324,359,Ink.Black,11,Ink.Border);
+            surface.Background=StudioSurface();
+            var art=Place(card,new HardwareArt(),35,76,310,296);
+            var title=Text(card,"",380,159,432,18,Ink.Paper,true);
+            var meta=Text(card,"",380,191,432,14,Ink.Hot,true,true);
+            var axes=Text(card,"",380,219,432,14,Ink.Soft,false,false,TextAlignment.Left,44);
+            Text(card,"Назначение",380,273,222,14,Ink.Soft);
+            Text(card,"Входная ось",622,273,190,14,Ink.Soft);
+            var role=roleChoice=Combo(card,380,298,226,"Общий контроллер можно использовать и для педалей");
             role.ItemsSource=new[]{"Педали","Джойстик / РУД / панель"};
-            var axis=axisChoice=Combo(card,283,323,197,"Ось можно поменять и после подключения");
-            var help=Text(card,"",28,379,452,14,Ink.Soft,false,false,TextAlignment.Left,60);
-            Click(card,"Отмена",28,440,120,42,Dismiss);
+            var axis=axisChoice=Combo(card,622,298,190,"Ось можно поменять и после подключения");
+            var help=Text(card,"",380,357,432,14,Ink.Soft,false,false,TextAlignment.Left,70);
+            Box(card,28,448,784,1,Ink.Border);
+            Click(card,"Отмена",28,466,120,38,Dismiss);
             PedalDevice chosen=null;
-            var apply=applyDevice=Click(card,"Применить",256,440,224,42,delegate{
+            browseModels=Click(card,IconText("M2,8 V2 H8 M14,2 H20 V8 M20,14 V20 H14 M8,20 H2 V14","Все модели",15),95,374,190,38,
+                delegate{ShowGallery(card,Family(chosen));},false,true,"Все модели");
+            surface.Cursor=System.Windows.Input.Cursors.Hand;
+            surface.MouseLeftButtonUp+=delegate{ShowGallery(card,Family(chosen));};
+            surface.ToolTip="Рассмотреть модели VKB";
+            var apply=applyDevice=Click(card,"Применить",588,466,224,38,delegate{
                 if(choice.SelectedIndex>devices.Length || choice.SelectedIndex<0)return;
                 SelectInput(chosen,choice.SelectedIndex==0,role.SelectedIndex==1,
                     axis.SelectedIndex>0?chosen.Axes[axis.SelectedIndex-1]:"");
@@ -173,8 +180,7 @@ namespace Rudder
                 role.SelectedIndex=panel || (role.IsEnabled && (chosen.Key==cfg.BoundDevice?cfg.Stick:!chosen.Dedicated))?1:0;
                 string family=Family(chosen);
                 art.Family=family;
-                art.Visibility=family=="pedals"?Visibility.Collapsed:Visibility.Visible;
-                pedal.Visibility=family=="pedals"?Visibility.Visible:Visibility.Collapsed;
+                if(animate)Motion.Reveal(art,0,6,190);
                 title.Text=chosen==null?"Ожидание устройства":chosen.Name;
                 title.ToolTip=title.Text;
                 meta.Text=chosen==null?"USB HID":chosen.UsbId+"   ·   "+(chosen.Dedicated?"Педали":"Контроллер");

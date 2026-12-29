@@ -21,11 +21,29 @@ namespace Rudder
         internal bool Animate;
         bool connected;
         bool lever;
+        bool instrumentsOnly;
+        string family="generic";
         string rawCode, rawRange;
         double? x, y;
         string selected, buttons = "", hat = "";
 
-        public StickArt() { IsHitTestVisible = false; }
+        public StickArt()
+        {
+            RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
+            MouseLeftButtonUp+=delegate{
+                if(family=="generic")return;
+                instrumentsOnly=!instrumentsOnly;
+                RefreshMode();
+                InvalidateVisual();
+            };
+        }
+        void RefreshMode()
+        {
+            bool known=family!="generic";
+            IsHitTestVisible=known;
+            Cursor=known?System.Windows.Input.Cursors.Hand:null;
+            ToolTip=!known?null:instrumentsOnly?"Показать модель устройства":"Показать показания осей, кнопок и POV";
+        }
 
         void SetMarker(DependencyProperty property,double? previous,double? next,bool follow)
         {
@@ -40,6 +58,11 @@ namespace Rudder
         internal void Update(PedalFrame frame, string selectedAxis, double selectedValue, bool asLever=false)
         {
             bool live = frame != null && frame.Connected;
+            string kind=live?Dashboard.Family(frame.Device):"generic";
+            if(family!=kind)
+            {
+                family=kind; instrumentsOnly=false; RefreshMode(); InvalidateVisual();
+            }
             double? horizontal = null, vertical = null;
             string pressed = "", direction = "";
             string code=null, range=null;
@@ -156,7 +179,7 @@ namespace Rudder
             dc.DrawLine(Ink.Line(Ink.Muted), new Point(254, bar - 2), new Point(254, bar + 6));
         }
 
-        void LeverView(DrawingContext dc)
+        void LeverView(DrawingContext dc,bool compact=false)
         {
             dc.DrawRoundedRectangle(Ink.B(Ink.Black),Ink.Line("#465261"),new Rect(36,10,124,170),13,13);
             dc.DrawRoundedRectangle(Ink.B("#202832"),Ink.Line("#3A4652"),new Rect(76,20,44,150),8,8);
@@ -179,13 +202,14 @@ namespace Rudder
                 for(int i=-2;i<=2;i++)
                     dc.DrawLine(Ink.Line(i==0?Ink.Hot:"#1A232D",i==0?3:1.2),new Point(65,y0+i*4),new Point(131,y0+i*4));
             }
+            if(compact)return;
             Ink.Text(dc,"Значение HID",186,25,Ink.Soft,13,0);
             Ink.Text(dc,rawCode??"—",186,52,Ink.Paper,22,0);
             Ink.Text(dc,rawRange??"Нет сигнала",186,81,Ink.Soft,
                 rawRange!=null && rawRange.Length>17?10:13,0);
         }
 
-        void StickView(DrawingContext dc)
+        void StickView(DrawingContext dc,bool compact=false)
         {
             dc.DrawDrawing(Dial);
             if (x.HasValue || y.HasValue)
@@ -207,6 +231,7 @@ namespace Rudder
                 Ink.Text(dc, connected ? "Нет осей X/Y" : "Нет сигнала", Centre.X, Centre.Y, Ink.Soft, 13);
             }
 
+            if(compact)return;
             Readout(dc, "X", x, 30);
             Readout(dc, "Y", y, 72);
         }
@@ -216,6 +241,29 @@ namespace Rudder
             if (scale <= 0) return;
             dc.PushTransform(new TranslateTransform((ActualWidth - 330 * scale) / 2, (ActualHeight - 190 * scale) / 2));
             dc.PushTransform(new ScaleTransform(scale, scale));
+            if(!instrumentsOnly && family!="generic")
+            {
+                dc.DrawRectangle(Brushes.Transparent,null,new Rect(-5,0,335,190));
+                HardwareArt.Product(dc,family,new Rect(-7,0,190,190));
+                dc.PushTransform(new TranslateTransform(254-86*.79,70-95*.79));
+                dc.PushTransform(new ScaleTransform(.79,.79));
+                if(lever)LeverView(dc,true);else StickView(dc,true);
+                dc.Pop();dc.Pop();
+                if(lever)
+                {
+                    Ink.Text(dc,"HID",192,161,Ink.Soft,13,0);
+                    Value(dc,rawCode??"—",316,161,Ink.Paper,14);
+                }
+                else
+                {
+                    Ink.Text(dc,"X",201,148,selected=="X"?Ink.Hot:Ink.Soft,13,0);
+                    Ink.Text(dc,"Y",201,171,selected=="Y"?Ink.Hot:Ink.Soft,13,0);
+                    Value(dc,x.HasValue?(x.Value*100).ToString("+0.0;−0.0;0.0",Russian)+" %":"—",306,148,selected=="X"?Ink.Hot:Ink.Paper,14);
+                    Value(dc,y.HasValue?(y.Value*100).ToString("+0.0;−0.0;0.0",Russian)+" %":"—",306,171,selected=="Y"?Ink.Hot:Ink.Paper,14);
+                }
+                dc.Pop();dc.Pop();return;
+            }
+            if(family!="generic")dc.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,330,190));
             if(lever)LeverView(dc);else StickView(dc);
             dc.DrawLine(Ink.Line("#414B57"), new Point(186, 104), new Point(322, 104));
             Ink.Text(dc, "Кнопки", 186, 125, Ink.Soft, 13, 0);

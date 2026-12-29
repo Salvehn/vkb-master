@@ -23,6 +23,11 @@ namespace Rudder
             c.Desktop.Measure(size);c.Desktop.Arrange(new Rect(size));c.Desktop.UpdateLayout();
             var img=new RenderTargetBitmap((int)(k*size.Width),(int)(k*size.Height),96*k,96*k,PixelFormats.Pbgra32);
             img.Render(c.Desktop);
+            Save(img,id);
+            return img;
+        }
+        internal static void Save(BitmapSource img,string id)
+        {
             var enc=new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(img));
             using(var buf=new MemoryStream())
@@ -33,7 +38,6 @@ namespace Rudder
                 string name=Path.GetFullPath(id+"-"+Guid.NewGuid().ToString("N")+"-"+code+".png");
                 File.WriteAllBytes(name,bytes); Console.WriteLine("IMAGE "+name);
             }
-            return img;
         }
         static void CheckCaption(Dashboard dash)
         {
@@ -97,6 +101,7 @@ namespace Rudder
             MultiInputTests.Verify();
             LeverTests.Verify();
             DeviceUiTests.Verify();
+            ModelTests.Verify();
             Test.RunHttp();
             var path=Path.GetFullPath("test-"+Guid.NewGuid().ToString("N")+"/profiles.json");
             var suite=typeof(Check).Assembly.GetType("Rudder.SignalTests");

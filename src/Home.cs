@@ -154,18 +154,19 @@ namespace Rudder
             BeginDrawing(0,ok,reading.Input,reading.Output,reading.Input);
         }
 
-        Canvas Dialog(string title,int h)
+        Canvas Dialog(string title,int h,int width=510)
         {
             shade.Children.Clear();
             shade.Visibility=Visibility.Visible;
             deviceButton.IsEnabled=updateButton.IsEnabled=false;
             for(int i=0;i<Children.Count-1;i++) Children[i].IsEnabled=false;
-            var p=Panel(shade,(shade.Width-510)/2,(Height-h)/2,510,h);
+            var p=Panel(shade,(shade.Width-width)/2,(Height-h)/2,width,h);
             AnimateDialog(p);
             Text(p,title,28,21,448,21,Ink.Paper,true);return p;
         }
         internal void Dismiss()
         {
+            if(galleryBack!=null){var back=galleryBack;galleryBack=null;back();return;}
             updateCard=null;
             motionScan=null;deviceCard=null;
             shade.BeginAnimation(OpacityProperty,null);

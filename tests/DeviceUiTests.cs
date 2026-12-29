@@ -36,6 +36,8 @@ namespace Rudder
             var fsm=new PedalDevice("fsm","VKBsim GNX FSM-GA",0xF105,new string[0]);
             var thq=new PedalDevice("thq","VKBsim GNX THQ",0xF106,new[]{"X","Slider","Slider2"});
             var devices=new[]{pedals,evo,throttle,shared,panel,fsm,thq};
+            Assert(devices.Select(Dashboard.Family).SequenceEqual(new[]{"pedals","gladiator","stecs","gunfighter","sem","fsm","gnx"}),
+                "match each family, including GNX THQ without misreading NXT");
             var file=Path.GetFullPath("vkb-ui-"+Guid.NewGuid().ToString("N")+"/profiles.json");
             using(var d=new Dashboard(file,false))
             {
@@ -51,6 +53,29 @@ namespace Rudder
                 d.deviceChoice.SelectedIndex=2;
                 Assert(d.roleChoice.SelectedIndex==1 && d.axisChoice.SelectedIndex==1,"default to stick X");
                 Check.Render(d,"devices",1.25);
+                Click(d.browseModels);
+                Assert(d.galleryArt.Family=="gladiator","gallery opens on current device");
+                foreach(var family in Dashboard.Series)
+                {
+                    Click(d.galleryChoices[Array.IndexOf(Dashboard.Series,family)]);
+                    var art=HardwareArt.Shot(family);
+                    Assert(d.galleryArt.Family==family && art.IsFrozen && art.PixelWidth>=896,"embedded product render");
+                    Check.Render(d,"gallery"+family);
+                    int views=0;
+                    foreach(var angle in d.galleryAngles)
+                    {
+                        Click(angle);
+                        int n=d.galleryArt.Angle;
+                        views|=1<<n;
+                        if(n==0)continue;
+                        var alternate=HardwareArt.Shot(family+(n==1?"_a":"_b"));
+                        Assert(art!=alternate && alternate.PixelWidth==896 && alternate.IsFrozen,"alternate gallery view");
+                    }
+                    Assert(views==7,"all three distinct angles");
+                }
+                d.Dismiss();
+                Assert(d.deviceChoice.SelectedIndex==2 && d.axisChoice.SelectedIndex==1 &&
+                    d.shade.Visibility==Visibility.Visible && d.galleryArt==null,"preserve pending device choice");
                 Click(d.applyDevice);
                 Assert(d.reading.Axis==null && d.cfg.PreferredDevice==evo.Key,"clear stale TinyBox reading");
                 Data(d,evo,3);

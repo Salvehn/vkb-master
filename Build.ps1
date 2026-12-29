@@ -18,6 +18,15 @@ foreach($pose in Get-ChildItem "$root\assets" -Filter 'pedals-*.png'){
     $slot=$pose.Name.Split('-')[1]
     $flags+="/resource:$($pose.FullName),pedals-$slot.png"
 }
+foreach($family in 'pedals','gladiator','gunfighter','stecs','gnx','sem','fsm'){
+    foreach($suffix in '','_a','_b'){
+        if($family -eq 'pedals' -and !$suffix){continue}
+        $key=$family+$suffix
+        $files=@(Get-ChildItem "$root\assets" -Filter "vkb-$key-*.png")
+        if ($files.Count -ne 1) {throw "Expected one model render for $key"}
+        $flags+="/resource:$($files[0].FullName),vkb-$key.png"
+    }
+}
 $flags+="/resource:$driver,vjoy.exe"
 $flags+="/resource:$root\vjoy-license.txt,vjoy-license.txt"
 $src=(Get-ChildItem -LiteralPath "$root\src" -Filter '*.cs').FullName
