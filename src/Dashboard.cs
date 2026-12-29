@@ -56,6 +56,12 @@ namespace Rudder
             Home(); Calibration(); Diagnostics(); Game();
             Footer();
             shade=Place(this,new Canvas {Background=Ink.B("#B407090D"),Visibility=Visibility.Collapsed},0,0,W,H);
+            shade.MouseDown+=delegate(object sender,MouseButtonEventArgs e){
+                // Presses inside the card also bubble through the overlay.
+                if(e.ChangedButton!=MouseButton.Left || e.OriginalSource!=shade)return;
+                e.Handled=true;
+                Dismiss();
+            };
             Desktop=BuildDesktop();
             InitUpdates(live);
             SyncProfiles(); Go(0); Refresh();
@@ -63,7 +69,7 @@ namespace Rudder
             Desktop.PreviewKeyDown+=Keys;
             timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(32)};
             timer.Tick+=delegate{Refresh();};
-            if(live){timer.Start(); PedalArt.WarmImages();}
+            if(live)timer.Start();
         }
         void TextElementFont()
         {
@@ -261,6 +267,11 @@ namespace Rudder
             var previous=reading.Frame;
             reading=engine.Last;
             HandleDevice(previous);
+            if(!cfg.Stick && reading.Frame.Device!=null && reading.Frame.DeviceKey==cfg.BoundDevice)
+            {
+                art.MkV=calArt.MkV=cfg.UseMkV(reading.Frame.Device);
+                if(timer!=null && timer.IsEnabled)PedalArt.WarmImages(art.MkV);
+            }
             bool live=reading.Axis!=null;
             bool hid=reading.Frame.Connected;
             if(previous.Connected!=hid && !dirty)noticeUntil=0;

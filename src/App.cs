@@ -12,8 +12,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("VKB Master")]
 [assembly:AssemblyProduct("VKB Master")]
 [assembly:AssemblyDescription("Независимая панель управления контроллерами VKB")]
-[assembly:AssemblyVersion("1.2.1.0")]
-[assembly:AssemblyInformationalVersion("1.2.1")]
+[assembly:AssemblyVersion("1.2.2.0")]
+[assembly:AssemblyInformationalVersion("1.2.2")]
 
 namespace Rudder
 {

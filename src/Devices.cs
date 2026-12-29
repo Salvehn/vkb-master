@@ -9,7 +9,7 @@ namespace Rudder
     public sealed partial class Dashboard
     {
         internal Button deviceButton,applyDevice,applyMotion;
-        internal ComboBox deviceChoice,roleChoice,axisChoice;
+        internal ComboBox deviceChoice,roleChoice,axisChoice,modelChoice;
         internal Canvas deviceCard;
         bool compactStatus;
         AxisMotion motionScan;
@@ -22,7 +22,7 @@ namespace Rudder
         {
             if(d==null)return "generic";
             string n=d.Name.ToUpperInvariant().Replace(" ","");
-            if(d.Dedicated)return "pedals";
+            if(d.Dedicated)return d.MkV?"pedals5":"pedals";
             if(n.Contains("STECS"))return "stecs";
             if(n.Contains("GUNFIGHTER") || n.Contains("MCG"))return "gunfighter";
             if(n.Contains("GLADIATOR"))return "gladiator";
@@ -138,19 +138,37 @@ namespace Rudder
             role.ItemsSource=new[]{"Педали","Джойстик / РУД / панель"};
             var axis=axisChoice=Combo(card,622,298,190,"Ось можно поменять и после подключения");
             var help=Text(card,"",380,357,432,14,Ink.Soft,false,false,TextAlignment.Left,70);
+            var modelLabel=Text(card,"Модель педалей",380,393,164,14,Ink.Soft);
+            var model=modelChoice=Combo(card,555,384,257,"Меняет иллюстрацию педалей. Ось и калибровка сохраняются.");
+            model.ItemsSource=new[]{"Авто","T-Rudder Mk.IV","T-Rudder Mk.V"};
             Box(card,28,448,784,1,Ink.Border);
             Click(card,"Отмена",28,466,120,38,Dismiss);
             PedalDevice chosen=null;
             browseModels=Click(card,IconText("M2,8 V2 H8 M14,2 H20 V8 M20,14 V20 H14 M8,20 H2 V14","Все модели",15),95,374,190,38,
-                delegate{ShowGallery(card,Family(chosen));},false,true,"Все модели");
+                delegate{ShowGallery(card,art.Family);},false,true,"Все модели");
             surface.Cursor=System.Windows.Input.Cursors.Hand;
-            surface.MouseLeftButtonUp+=delegate{ShowGallery(card,Family(chosen));};
+            surface.MouseLeftButtonUp+=delegate{ShowGallery(card,art.Family);};
             surface.ToolTip="Рассмотреть модели VKB";
             var apply=applyDevice=Click(card,"Применить",588,466,224,38,delegate{
                 if(choice.SelectedIndex>devices.Length || choice.SelectedIndex<0)return;
+                if(chosen!=null && model.Visibility==Visibility.Visible)
+                {
+                    if(model.SelectedIndex<=0)cfg.PedalVersions.Remove(chosen.Key);
+                    else cfg.PedalVersions[chosen.Key]=model.SelectedIndex==2;
+                }
                 SelectInput(chosen,choice.SelectedIndex==0,role.SelectedIndex==1,
                     axis.SelectedIndex>0?chosen.Axes[axis.SelectedIndex-1]:"");
             },true);
+            Action preview=delegate{
+                bool pedals=chosen!=null && chosen.Axes.Length!=0 && role.SelectedIndex==0;
+                modelLabel.Visibility=model.Visibility=pedals?Visibility.Visible:Visibility.Collapsed;
+                string family=pedals?
+                    (model.SelectedIndex==2 || (model.SelectedIndex<=0 && chosen.MkV)?"pedals5":"pedals"):
+                    Family(chosen);
+                if(art.Family!=family && animate)Motion.Reveal(art,0,6,190);
+                art.Family=family;
+            };
+            model.SelectionChanged+=delegate{preview();};
             Action setAxes=delegate{
                 bool stick=role.SelectedIndex==1;
                 string[] ids=chosen==null?new string[0]:chosen.Axes;
@@ -163,8 +181,9 @@ namespace Rudder
                     "Подключите контроллер и обновите список или выберите другой источник."):
                     ids.Length==0?"Устройство без осей. На вкладке «Диагностика» можно проверить кнопки и переключатель POV.":
                     stick?"Отклик и калибровка сохраняются отдельно для каждой оси. Для тяги выберите «Рычаг без центра» в «Калибровке».":
-                    !chosen.Dedicated?"Для общего контроллера выберите ось педалей или найдите её по движению. Остальные оси останутся без изменений.":
-                    "Проверьте ось по движению педалей. При смене источника вывод в игру остановится.";
+                    !chosen.Dedicated?"Выберите ось педалей или найдите её по движению.":
+                    "Проверьте ось по движению педалей.";
+                preview();
             };
             role.SelectionChanged+=delegate{setAxes();};
             choice.SelectionChanged+=delegate{
@@ -178,9 +197,8 @@ namespace Rudder
                 bool panel=chosen!=null && chosen.Axes.Length==0;
                 role.IsEnabled=i>0 && chosen!=null && !panel;
                 role.SelectedIndex=panel || (role.IsEnabled && (chosen.Key==cfg.BoundDevice?cfg.Stick:!chosen.Dedicated))?1:0;
-                string family=Family(chosen);
-                art.Family=family;
-                if(animate)Motion.Reveal(art,0,6,190);
+                bool mkV;
+                model.SelectedIndex=chosen!=null && cfg.PedalVersions.TryGetValue(chosen.Key,out mkV)?(mkV?2:1):0;
                 title.Text=chosen==null?"Ожидание устройства":chosen.Name;
                 title.ToolTip=title.Text;
                 meta.Text=chosen==null?"USB HID":chosen.UsbId+"   ·   "+(chosen.Dedicated?"Педали":"Контроллер");

@@ -7,13 +7,14 @@ $ErrorActionPreference='Stop'
 if ($Version -notmatch '^(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){2}$') { throw 'Invalid version' }
 if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$Version") {throw 'Tag and assembly versions differ'}
 function Get-ReleaseMetadata([string]$Kind) {
-    $fileName="TRudderControl-$Version-x64-$Kind.exe"
+    $fileName="VKB-Master-x64-$Kind.exe"
     $file=Get-Item -LiteralPath (Join-Path $OutDir $fileName)
     if ($file.Length -le 0 -or $file.Length -gt 256MB) {throw 'Invalid artifact size'}
     if ($Kind -eq 'portable' -and [Reflection.AssemblyName]::GetAssemblyName($file.FullName).Version.ToString(3) -ne $Version) {throw 'Invalid application version'}
+    if ($Kind -eq 'setup' -and [Diagnostics.FileVersionInfo]::GetVersionInfo($file.FullName).FileVersion -cne $Version) {throw 'Invalid installer version'}
     return [ordered]@{
         name=$fileName
-        url="https://github.com/Salvehn/t-rudder-control/releases/download/v$Version/$fileName"
+        url="https://github.com/Salvehn/vkb-master/releases/download/v$Version/$fileName"
         size=$file.Length
         sha256=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     }

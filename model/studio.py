@@ -14,7 +14,7 @@ parser.add_argument('--elevation',type=float)
 parser.add_argument('--yaw',type=float)
 parser.add_argument('--qa',type=Path)
 parser.add_argument('--save',action='store_true')
-parser.add_argument('--exposure',type=float,default=-.47)
+parser.add_argument('--exposure',type=float,default=-.63)
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 family=args.family
 base=args.directory.resolve()
@@ -28,16 +28,36 @@ assert not out.exists()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 exec(compile(helpers.read_bytes(),str(helpers),'exec'))
 collection(family.upper())
-plastic=mat('Graphite ABS',(.026,.030,.037),0,.41,.13)
-satin=mat('Soft touch',(.047,.052,.061),0,.34,.11)
-black=mat('Carbon black',(.012,.014,.017),0,.46,.085)
-red=mat('Vermilion button',(.67,.034,.014),0,.29,.05)
-blue=mat('Propeller blue',(.017,.168,.63),0,.32,.05)
-amber=mat('Safety orange',(.91,.18,.018),0,.33,.06)
-white=mat('Ivory polymer',(.71,.74,.77),0,.36,.065)
+plastic=mat('Graphite ABS',(.020,.022,.026),0,.445,.24)
+satin=mat('Soft touch',(.037,.041,.046),0,.395,.19)
+black=mat('Carbon black',(.010,.011,.013),0,.48,.12)
+red=mat('Vermilion button',(.57,.022,.009),0,.32,.075)
+blue=mat('Propeller blue',(.012,.104,.43),0,.36,.09)
+amber=mat('Safety orange',(.81,.125,.01),0,.36,.08)
+white=mat('Ivory polymer',(.64,.655,.67),0,.39,.09)
 yaw=27
 elevation=22 if family in ('gladiator','gunfighter') else 28 if family=='stecs' else 42
 exec(compile(model.read_bytes(),str(model),'exec'))
+# Fine injection-mould texture is sampled in local space at the same physical
+# scale on each part. Vary roughness as well as the normal at grazing angles.
+for material in bpy.data.materials:
+    if not material.node_tree: continue
+    nodes=material.node_tree.nodes
+    surface=nodes.get('Principled BSDF')
+    grain=next((node for node in nodes if node.type=='TEX_NOISE'),None)
+    if surface is None or grain is None or surface.inputs['Metallic'].default_value>.4: continue
+    strength=next((node for node in nodes if node.type=='BUMP'),None)
+    if strength is None: continue
+    grain.inputs['Scale'].default_value=113
+    grain.inputs['Detail'].default_value=2.3
+    strength.inputs['Distance'].default_value=.0021
+    rough=surface.inputs['Roughness']
+    variation=nodes.new('ShaderNodeMapRange')
+    variation.location=(-405,310)
+    variation.inputs['To Min'].default_value=rough.default_value-.125
+    variation.inputs['To Max'].default_value=rough.default_value+.125
+    material.node_tree.links.new(grain.outputs['Fac'],variation.inputs['Value'])
+    material.node_tree.links.new(variation.outputs['Result'],rough)
 if args.elevation is not None:elevation=args.elevation
 if args.yaw is not None:yaw=args.yaw
 bpy.context.view_layer.update()
@@ -77,9 +97,22 @@ for i in range(8):
     mid[:2]+=(uv.min(axis=0)+uv.max(axis=0))*.5*dist*camera.sensor_width/camera.lens
     dist*=np.ptp(uv,axis=0).max()/.923
 ob.location=rot@Vector(mid)+float(dist)*back
-# Keep the pedal studio's direction and reflection widths at the new centre of mass.
+# Sculpt the sidewalls with a narrow edge light. Lower the fill to separate
+# black controls and keep the front panel from reflecting a broad white strip.
 target=rot@Vector(mid)
+bg.inputs[0].default_value=(.62,.68,.78,1)
+bg.inputs[1].default_value=.155
+power={'Left softbox':1.32,'Right strip':.81,'White rim':1.14,
+       'Top foil':.64,'Front strip':.41,'Edge':.44}
 for lamp in [piece for piece in scene.objects if piece.type=='LIGHT']:
+    lamp.data.energy*=power.get(lamp.name,1)
+    if lamp.name=='Left softbox':
+        lamp.data.size=295*mm
+        lamp.data.size_y=225*mm
+        lamp.data.color=(1,.965,.925)
+    if lamp.name=='Right strip':
+        lamp.data.size=69*mm
+        lamp.data.color=(.84,.93,1)
     lamp.location+=target-coord((0,0,42))
     lamp.rotation_euler=(target-lamp.location).to_track_quat('-Z','Y').to_euler()
 render.image_settings.file_format='PNG'
@@ -91,9 +124,9 @@ render.use_overwrite=False
 scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
 scene.view_settings.exposure=args.exposure
-scene.cycles.samples=104 if args.quality else 12
+scene.cycles.samples=144 if args.quality else 20
 scene.cycles.use_denoising=True
-scene.cycles.adaptive_threshold=.008 if args.quality else .045
+scene.cycles.adaptive_threshold=.006 if args.quality else .028
 scene.cycles.max_bounces=5
 scene.cycles.sample_clamp_indirect=4
 try:

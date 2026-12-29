@@ -14,8 +14,7 @@ namespace Rudder
     // an installer, then verifies the downloaded file before offering to run it.
     public sealed class ReleaseHttp : IDisposable
     {
-        private const string Releases = "https://github.com/Salvehn/t-rudder-control/releases/";
-        private static readonly Uri Feed = new Uri(Releases + "latest/download/trudder-update.json");
+        private static readonly Uri Feed = new Uri(ReleasePlan.Releases + "/latest/download/trudder-update.json");
         private const int ManifestLimit = 65536;
         private readonly HttpClient http;
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
@@ -58,7 +57,7 @@ namespace Rudder
 
         private static bool ReleaseFile(Uri uri)
         {
-            const string prefix = Releases + "download/";
+            const string prefix = ReleasePlan.Releases + "/download/";
             return Https(uri) && uri.Query.Length == 0 &&
                 uri.AbsoluteUri.StartsWith(prefix, StringComparison.Ordinal) &&
                 Regex.IsMatch(uri.AbsoluteUri.Substring(prefix.Length), @"\A[A-Za-z0-9._+-]+/[A-Za-z0-9._+-]+\z");

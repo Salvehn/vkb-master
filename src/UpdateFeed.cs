@@ -11,7 +11,7 @@ namespace Rudder
     // Sign the exact UTF-8 bytes, not a reconstruction of their JSON representation.
     public sealed class ReleasePlan
     {
-        public const string Releases="https://github.com/Salvehn/t-rudder-control/releases";
+        public const string Releases="https://github.com/Salvehn/vkb-master/releases";
         public static string Current { get {return typeof(ReleasePlan).Assembly.GetName().Version.ToString(3);} }
         public string Version { get; private set; }
         public bool Newer {get{return new System.Version(Version)>new System.Version(Current);}}
@@ -81,7 +81,7 @@ namespace Rudder
         public string sha256 {get;set;}
         internal void Validate(string version,string format)
         {
-            string expected="TRudderControl-"+version+"-x64-"+format+".exe";
+            string expected="VKB-Master-x64-"+format+".exe";
             if(name!=expected || url!=ReleasePlan.Releases+"/download/v"+version+"/"+expected ||
                size<1 || size>256L*1024*1024 || sha256==null || !Regex.IsMatch(sha256,@"\A[a-f0-9]{64}\z"))
                 throw new InvalidDataException("Проверьте описание файла.");

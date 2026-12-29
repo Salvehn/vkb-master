@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Web.Script.Serialization;
 
 namespace Rudder
 {
@@ -12,8 +13,65 @@ namespace Rudder
             if (!condition) throw new Exception("VKB device test: " + message);
         }
 
+        static void PedalGenerations()
+        {
+            var axes=new[]{"Rx","Rz","Z"};
+            var mk4=new PedalDevice("iv","VKBsim T-Rudder Mk.IV",0x011F,axes);
+            var mk5=new PedalDevice("v","VKBsim T-Rudder Mk.V",0x011F,axes);
+            foreach(string name in new[]{"T-Rudder Mk.V","VKBsim T-Rudders Mk.5","VKB-Sim T-Rudder Pedals Mk V",
+                "VKBsim T_Rudder_Mk5","VKBsim BB3 T-Rudder","BlackBox Mk.3 T-Rudders","T-Rudder Black Box Mk.III"})
+            {
+                var d=new PedalDevice(name,name,0x2222,axes);
+                Check(d.MkV && d.Dedicated && d.SuggestedAxis=="Z","Mk.V descriptor "+name);
+            }
+            Check(new PedalDevice("rudder","T-Rudder Mk.V",0x011F,new[]{"Rx","Z","Rudder"}).SuggestedAxis=="Rudder",
+                "explicit rudder usage takes priority over Z");
+            Check(!mk4.MkV && mk4.SuggestedAxis=="Rx","original pedal axis");
+            foreach(string name in new[]{null,"VKBsim T-Rudder","VKBsim Gunfighter Mk.IV","T-Rudder Mk.VI",
+                "T-Rudder Mk.50","VKB Gunfighter Mk.V + T-Rudder","VKBsim BB30","BlackBox Mk.II T-Rudder"})
+                Check(!new PedalDevice("unknown",name,0x011F,axes).MkV,"no inferred generation for "+name);
+            foreach(string name in new[]{"VKBsim BB3","BlackBox Mk.III","BlackBox 3","BB3 Gunfighter Mk.IV + T-Rudder"})
+            {
+                var shared=new PedalDevice(name,name,0x011F,axes);
+                var manual=new Config();
+                Check(shared.MkV && !shared.Dedicated && shared.SuggestedAxis=="" &&
+                      PedalInput.Choose(new[]{shared},"")==null && !manual.Bind(shared),"shared box needs selection");
+                manual.PreferredDevice=shared.Key;
+                Check(manual.Bind(shared) && manual.UseMkV(shared) && manual.Axis=="","manual BB3 pedal mode");
+            }
+
+            var cfg=new Config();
+            cfg.Cal["Rx"]=new Limits{Mid=999};
+            Check(cfg.Bind(mk5) && cfg.Axis=="Z" && cfg.Cal.Count==0,"Mk.V cannot consume unbound Mk.IV settings");
+            cfg.Axis="Rx";
+            cfg.Cal["Rx"]=new Limits{Mid=1022};
+            Check(cfg.Bind(mk4) && cfg.Axis=="Rx" && cfg.Cal["Rx"].Mid==999,"original limits retained");
+            Check(cfg.Bind(mk5) && cfg.Axis=="Rx" && cfg.Cal["Rx"].Mid==1022,"preserve chosen Mk.V axis");
+            var deferred=new Config();
+            deferred.Cal["Rx"]=new Limits{Mid=1000};
+            deferred.Bind(new PedalDevice("tiny","TinyBox",0x011D,new[]{"X"}));
+            Check(deferred.Bind(mk5) && deferred.Axis=="Z" && deferred.Cal.Count==0 &&
+                  deferred.Bind(mk4) && deferred.Cal["Rx"].Mid==1000,"Mk.V also skips archived legacy limits");
+
+            Check(cfg.UseMkV(mk5) && !cfg.UseMkV(mk4) && !cfg.UseMkV(null),"automatic visuals require a descriptor");
+            cfg.PedalVersions[mk5.Key]=false;
+            cfg.PedalVersions[mk4.Key]=true;
+            var json=new JavaScriptSerializer();
+            cfg=json.Deserialize<Config>(json.Serialize(cfg));
+            cfg.Validate();
+            Check(!cfg.UseMkV(mk5) && cfg.UseMkV(mk4) && !cfg.UseMkV(null),"visual overrides survive reload");
+            Check(cfg.Bind(mk4) && cfg.UseMkV(null) && cfg.Axis=="Rx" && cfg.Cal["Rx"].Mid==999,
+                  "offline override follows binding and leaves calibration intact");
+            cfg.PedalVersions.Remove(mk5.Key);
+            Check(cfg.UseMkV(mk5),"remove override restores automatic visual");
+            cfg.PedalVersions=null;
+            cfg.Validate();
+            Check(cfg.PedalVersions.Count==0 && !cfg.UseMkV(null),"missing override table");
+        }
+
         public static void Verify()
         {
+            PedalGenerations();
             var rudder = new PedalDevice("instance-A", "VKBsim T-Rudder", 0x011F, new[] { "Ry", "Rx", "Rz" });
             var tiny = new PedalDevice("instance-B", "TinyBox", 0x011D, new[] { "Rx", "X" });
             var other = new PedalDevice("instance-C", "VKB T-Rudder Mk.V", 0x2222, new[] { "Rx", "Rudder" });

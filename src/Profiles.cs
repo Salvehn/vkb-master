@@ -97,6 +97,14 @@ namespace Rudder
         // moving between controllers only their input settings are swapped.
         public string PreferredDevice="", BoundDevice="";
         public bool Stick;
+        public Dictionary<string,bool> PedalVersions=new Dictionary<string,bool>();
+        internal bool UseMkV(PedalDevice device)
+        {
+            string key=device==null?BoundDevice:device.Key;
+            bool selected;
+            if(!String.IsNullOrEmpty(key) && PedalVersions.TryGetValue(key,out selected))return selected;
+            return device!=null && device.MkV;
+        }
         public Dictionary<string,bool> LeverAxes=new Dictionary<string,bool>();
         [ScriptIgnore] public bool Lever {
             get{bool value;return Stick && LeverAxes.TryGetValue(BoundDevice+"/"+Axis,out value) && value;}
@@ -105,13 +113,19 @@ namespace Rudder
         public Dictionary<string,InputSettings> OtherInputs=new Dictionary<string,InputSettings>();
         const string Legacy="legacy-011F";
         static string Slot(string key,bool stick) {return stick?"stick-"+key:key;}
+        // Only the original standalone 011F can claim settings saved before
+        // profiles acquired device keys. The artwork preference is independent.
+        static bool AcceptsLegacy(PedalDevice device,bool stick)
+        {
+            return !stick && device.Dedicated && device.Product==0x011F && !device.MkV;
+        }
         InputSettings FindInput(PedalDevice device,bool stick)
         {
-            if(Stick==stick && (BoundDevice==device.Key || (BoundDevice=="" && device.Product==0x011F)))
+            if(Stick==stick && (BoundDevice==device.Key || (BoundDevice=="" && AcceptsLegacy(device,stick))))
                 return new InputSettings{Axis=Axis,Cal=Cal};
             InputSettings saved;
             if(OtherInputs.TryGetValue(Slot(device.Key,stick),out saved))return saved;
-            if(!stick && device.Product==0x011F && OtherInputs.TryGetValue(Legacy,out saved))return saved;
+            if(AcceptsLegacy(device,stick) && OtherInputs.TryGetValue(Legacy,out saved))return saved;
             return null;
         }
         internal string AxisFor(PedalDevice device,bool stick=false)
@@ -130,8 +144,8 @@ namespace Rudder
             {
                 var next=FindInput(device,stick);
                 if(BoundDevice!="") OtherInputs[Slot(BoundDevice,Stick)]=new InputSettings{Axis=Axis,Cal=Cal};
-                else if(stick || device.Product!=0x011F) OtherInputs[Legacy]=new InputSettings{Axis=Axis,Cal=Cal};
-                if(!OtherInputs.Remove(Slot(device.Key,stick)) && !stick && device.Product==0x011F)OtherInputs.Remove(Legacy);
+                else if(!AcceptsLegacy(device,stick)) OtherInputs[Legacy]=new InputSettings{Axis=Axis,Cal=Cal};
+                if(!OtherInputs.Remove(Slot(device.Key,stick)) && AcceptsLegacy(device,stick))OtherInputs.Remove(Legacy);
                 Cal=next!=null && next.Cal!=null?next.Cal:new Dictionary<string,Limits>();
                 BoundDevice=device.Key;
                 Stick=stick;
@@ -171,6 +185,7 @@ namespace Rudder
             BoundDevice=BoundDevice??"";
             if(OtherInputs==null)OtherInputs=new Dictionary<string,InputSettings>();
             if(LeverAxes==null)LeverAxes=new Dictionary<string,bool>();
+            if(PedalVersions==null)PedalVersions=new Dictionary<string,bool>();
             if (String.IsNullOrEmpty(Axis)) Axis=BoundDevice==""?"Rx":"";
             if (!new[]{"X","Y","Z","Rx","Ry","Rz"}.Contains(OutAxis)) OutAxis="Rz";
             if (OutId<1 || OutId>16) OutId=1;

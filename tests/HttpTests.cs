@@ -40,12 +40,29 @@ class Test {
   var f = new FakeHandler();
   using(var r=new ReleaseHttp()) {
    var field = typeof(ReleaseHttp).GetField("http",BindingFlags.NonPublic|BindingFlags.Instance);
-   ((HttpClient)field.GetValue(r)).Dispose();
+   var original=(HttpClient)field.GetValue(r);
+   var cache=original.DefaultRequestHeaders.CacheControl;
+   Assert(cache!=null && cache.NoCache,"update requests revalidate cached responses");
+   original.Dispose();
    field.SetValue(r, new HttpClient(f));
-   var url = new Uri("https://github.com/Salvehn/t-rudder-control/releases/download/v1.1.0/TRudderControl-1.1.0-x64-setup.exe");
+   const string releases="https://github.com/Salvehn/vkb-master/releases/";
+   const string tagged=releases+"download/v1.2.2/";
+   const string manifest="trudder-update.json";
+   var url = new Uri(tagged+"VKB-Master-x64-setup.exe");
    var file=Guid.NewGuid().ToString("N")+".bin";
    Action load = ()=>r.DownloadAsync(url,100,file,null,CancellationToken.None).GetAwaiter().GetResult();
    Action read = ()=>r.ManifestAsync(CancellationToken.None).GetAwaiter().GetResult();
+   int requests=0;
+   f.F=x=>{
+    if(++requests==1) {
+     Assert(x.RequestUri.AbsoluteUri==releases+"latest/download/"+manifest,"canonical update feed");
+     return Redirect(tagged+manifest);
+    }
+    Assert(x.RequestUri.AbsoluteUri==tagged+manifest,"canonical tagged manifest");
+    return Result(new UnknownLength(100));
+   };
+   read();
+   Assert(requests==2,"allowed same-repository redirect");
    f.F=x=>Result(new UnknownLength(65536));
    Assert(r.ManifestAsync(CancellationToken.None).Result.Length==65536,"feed limit correct");
    f.F=x=>Result(new UnknownLength(65537));
@@ -62,7 +79,15 @@ class Test {
    Throws<HttpRequestException>(load,"206 refused");
    f.F=x=>new HttpResponseMessage(HttpStatusCode.NotFound);
    Throws<HttpRequestException>(read,"404 refused");
-   foreach (string addr in new[]{"http://release-assets.githubusercontent.com/github-production-release-asset/1/abcd","https://release-assets.githubusercontent.com.bad.example/github-production-release-asset/1/abcd","https://release-assets.githubusercontent.com:8443/github-production-release-asset/1/abcd","https://release-assets.githubusercontent.com/other/1/abcd","https://github.com/Other/repo/releases/download/v1.1.0/trudder-update.json","https://github.com/Salvehn/t-rudder-control/releases/download/v1.1.0/bad.json"}) {
+   foreach (string addr in new[]{
+    "http://release-assets.githubusercontent.com/github-production-release-asset/1/abcd",
+    "https://release-assets.githubusercontent.com.bad.example/github-production-release-asset/1/abcd",
+    "https://release-assets.githubusercontent.com:8443/github-production-release-asset/1/abcd",
+    "https://release-assets.githubusercontent.com/other/1/abcd",
+    tagged.Replace("vkb-master","t-rudder-control")+manifest,
+    tagged.Replace("vkb-master","vkb-master-fork")+manifest,
+    tagged.Replace("Salvehn","Other")+manifest,
+    tagged+"bad.json"}) {
     int tries=0;
     f.F=x=>++tries==1?Redirect(addr):Result(new UnknownLength(100));
     Throws<InvalidDataException>(read,"unexpected redirect "+addr);

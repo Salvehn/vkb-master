@@ -16,7 +16,7 @@ CRCCheck force
 !define EXE "TRudderControl.exe"
 !define HOME "$LOCALAPPDATA\Programs\TRudderControl"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TRudderControl"
-!define SITE "https://github.com/Salvehn/t-rudder-control"
+!define SITE "https://github.com/Salvehn/vkb-master"
 
 Name "${NAME}"
 OutFile "${SETUP_FILE}"

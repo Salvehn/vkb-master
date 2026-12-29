@@ -11,12 +11,20 @@ namespace Rudder
     // The base and camera stay fixed. Only the levers, their bars and the links move.
     public sealed class PedalArt : FrameworkElement
     {
-        static readonly BitmapSource[] shots=new BitmapSource[33];
+        static readonly BitmapSource[][] frames={new BitmapSource[33],new BitmapSource[33]};
+        static readonly int[] warming=new int[2];
         int current=16;
-        internal static void WarmImages()
+        bool mkV;
+        internal bool MkV
         {
+            get{return mkV;}
+            set{if(value==mkV)return;mkV=value;InvalidateVisual();}
+        }
+        internal static void WarmImages(bool mkV)
+        {
+            if(Interlocked.Exchange(ref warming[mkV?1:0],1)!=0)return;
             ThreadPool.QueueUserWorkItem(delegate{
-                for(int d=1;d<=16;d++) { Shot(16-d);Shot(16+d); }
+                for(int d=1;d<=16;d++) { Shot(16-d,mkV);Shot(16+d,mkV); }
             });
         }
         double position;
@@ -33,11 +41,12 @@ namespace Rudder
             IsHitTestVisible=false;
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
         }
-        internal static BitmapSource Shot(int i)
+        internal static BitmapSource Shot(int i,bool mkV=false)
         {
+            var shots=frames[mkV?1:0];
             if(shots[i]==null)
             {
-                string key="pedals-"+i.ToString("00")+".png";
+                string key=(mkV?"pedals5-":"pedals-")+i.ToString("00")+".png";
                 using(var stream=typeof(PedalArt).Assembly.GetManifestResourceStream(key))
                 {
                     if(stream==null)throw new FileNotFoundException(key);
@@ -51,7 +60,7 @@ namespace Rudder
         }
         protected override void OnRender(DrawingContext dc)
         {
-            var image=Shot(current);
+            var image=Shot(current,mkV);
             double scale=Math.Min(ActualWidth/image.PixelWidth,ActualHeight/image.PixelHeight);
             double w=image.PixelWidth*scale, h=image.PixelHeight*scale;
             var shadow=new RadialGradientBrush(Color.FromArgb(180,3,7,10),Color.FromArgb(0,3,7,10));

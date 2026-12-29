@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="VKB Master">
+  <rect x="1" y="1" width="62" height="62" rx="12" fill="#1e2229"/>
+  <path fill="#ff884e" transform="translate(5 12) scale(1.5)" d="M0 0H10L18 17 26 0H36L22 28H14Z M0 12H4L9 22H5Z M32 12H36L31 22H27Z"/>
+</svg>

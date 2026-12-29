@@ -118,7 +118,7 @@ namespace Rudder
                     var f=input.Latest;
                     Console.WriteLine("USB: "+f.DeviceName+" "+f.Connected+" "+f.Sequence+" reports, "+f.Hertz+" Hz");
                     foreach(var a in f.Axes) Console.WriteLine(a.Name+" "+a.Value+" ["+a.Minimum+" .. "+a.Maximum+"]");
-                    if(f.Connected && f.Device!=null && f.Device.Product==0x011F && f.Device.Dedicated &&
+                    if(f.Connected && f.Device!=null && f.Device.Product==0x011F && f.Device.Dedicated && !f.Device.MkV &&
                        f.Axes.Any(a=>a.Id=="Rx" && a.Minimum==0 && a.Maximum==2047)) {
                         dash.engine.Process(f,0,500);dash.Refresh();
                         dash.engine.Process(f,500,500);dash.Refresh();
@@ -166,6 +166,8 @@ namespace Rudder
                 for(int pos=0;pos<=32;pos++){
                     var image=PedalArt.Shot(pos);
                     Assert(image.IsFrozen && image.PixelWidth==905 && image.PixelHeight==495,"instrument frames");
+                    var mkV=PedalArt.Shot(pos,true);
+                    Assert(mkV!=image && mkV.IsFrozen && mkV.PixelWidth==905 && mkV.PixelHeight==495,"Mk.V instrument frames");
                     Fake(dash,1+pos,Math.Min(2047,pos*64));
                     dash.Measure(new Size(Dashboard.W,Dashboard.H));dash.Arrange(new Rect(0,0,Dashboard.W,Dashboard.H));dash.UpdateLayout();
                 }

@@ -35,7 +35,7 @@ namespace Rudder
         }
         internal static BitmapSource Shot(string key)
         {
-            if(key=="pedals")return PedalArt.Shot(16);
+            if(key=="pedals" || key=="pedals5")return PedalArt.Shot(16,key=="pedals5");
             if(String.IsNullOrEmpty(key)||key=="generic")return null;
             BitmapSource shot;
             if(images.TryGetValue(key,out shot))return shot;

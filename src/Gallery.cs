@@ -8,28 +8,23 @@ namespace Rudder
     public sealed partial class Dashboard
     {
         internal Button browseModels;
-        internal readonly Button[] galleryChoices=new Button[7];
+        internal readonly Button[] galleryChoices=new Button[Series.Length];
         internal readonly Button[] galleryAngles=new Button[3];
         internal HardwareArt galleryArt;
-        Action galleryBack;
-        internal static readonly string[] Series={"pedals","gladiator","gunfighter","stecs","gnx","sem","fsm"};
-        static readonly string[] Products={"T-Rudder Mk.IV","Gladiator NXT EVO","Gunfighter Mk.IV","STECS Standard Mk.II","GNX THQ","GNX SEM","GNX FSM-GA"};
-        static readonly string[] Variants={"Педали руля направления","Рукоятка SCG Premium","Рукоятка MCG Ultimate","Раздельные рычаги тяги","Блок из трёх рычагов","Боковая панель","Панель автопилота"};
+        internal static readonly string[] Series={"pedals","pedals5","gladiator","gunfighter","stecs","gnx","sem","fsm"};
+        internal static readonly string[] Products={"T-Rudder Mk.IV","T-Rudder Mk.V","Gladiator NXT EVO","Gunfighter Mk.IV","STECS Standard Mk.II","GNX THQ","GNX SEM","GNX FSM-GA"};
+        static readonly string[] Variants={"Педали руля направления","Педали для BlackBox 3","Рукоятка SCG Premium","Рукоятка MCG Ultimate","Раздельные рычаги тяги","Блок из трёх рычагов","Боковая панель","Панель автопилота"};
         static Brush StudioSurface()
         {
             return new RadialGradientBrush(Color.FromRgb(54,63,76),Color.FromRgb(17,21,28)){RadiusX=.68,RadiusY=.68};
         }
         void ShowGallery(Canvas origin,string family)
         {
-            if(galleryBack!=null || deviceCard!=origin)return;
+            if(returnToDialog!=null || deviceCard!=origin)return;
             var prior=(Border)origin.Parent;
             var card=Dialog("Модели VKB",604,864);
-            galleryBack=delegate {
-                shade.Children.Clear();
-                shade.Children.Add(prior);
-                SetLeft(prior,(shade.Width-prior.Width)/2);
-                SetTop(prior,(Height-prior.Height)/2);
-                AnimateDialog(origin);
+            returnToDialog=delegate {
+                RestoreDialog(prior);
                 galleryArt=null;
                 Array.Clear(galleryChoices,0,galleryChoices.Length);
                 Array.Clear(galleryAngles,0,galleryAngles.Length);
@@ -38,12 +33,11 @@ namespace Rudder
             var surface=Box(card,28,68,500,506,Ink.Black,11,Ink.Border);
             surface.Background=StudioSurface();
             var art=galleryArt=Place(card,new HardwareArt(),32,74,492,438);
-            // Sticks are shown from the left to keep the thumb controls visible.
-            int[][] views={new[]{1,0,2},new[]{0,1,2},new[]{0,1,2},new[]{2,1,0},new[]{2,1,0},new[]{2,1,0},new[]{2,1,0}};
+            // The default SCG shot is from the left. The MCG and panels face right.
+            int[] views=null;
             string[] captions={"Слева","Спереди","Справа"};
-            int current=0;
             Action<int> rotate=delegate(int side){
-                art.Angle=views[current][side];
+                art.Angle=views[side];
                 if(animate)Motion.Reveal(art,0,4,160);
                 for(int j=0;j<3;j++)
                 {
@@ -59,14 +53,15 @@ namespace Rudder
             }
             var title=Text(card,"",556,73,280,22,Ink.Paper,true);
             var variant=Text(card,"",556,110,280,14,Ink.Soft);
-            Text(card,"Иллюстрации серий. Ваша комплектация может отличаться.",556,457,280,14,Ink.Soft,false,false,TextAlignment.Left,61);
+            Text(card,"Ваша комплектация может отличаться.",556,473,280,14,Ink.Soft,false,false,TextAlignment.Left,44);
             var index=Row(card,"",700,14,135,40,14,Ink.Muted,true,true,TextAlignment.Right);
             Action<int> show=delegate(int i){
                 title.Text=Products[i]; variant.Text=Variants[i];
                 index.Text=(i+1).ToString("00")+"  /  "+Series.Length.ToString("00");
                 art.Family=Series[i];
-                current=i;
-                rotate(Array.IndexOf(views[i],0));
+                views=Series[i].StartsWith("pedals")?new[]{1,0,2}:
+                    Series[i]=="gladiator"?new[]{0,1,2}:new[]{2,1,0};
+                rotate(Array.IndexOf(views,0));
                 for(int j=0;j<Series.Length;j++)
                 {
                     var item=galleryChoices[j];
@@ -78,10 +73,13 @@ namespace Rudder
             for(int i=0;i<Series.Length;i++)
             {
                 int slot=i;
-                galleryChoices[i]=Click(card,Products[i],556,151+42*i,280,38,delegate{show(slot);},false,true,Products[i]);
+                galleryChoices[i]=Click(card,Products[i],556,143+40*i,280,36,delegate{show(slot);},false,true,Products[i]);
             }
             show(Math.Max(0,Array.IndexOf(Series,family)));
-            Click(card,IconText("M9,1 L1,9 L9,17 M1,9 H17","К устройствам",15),556,532,280,42,Dismiss,false,false,"К устройствам");
+            var caption=IconText("M8,3 L2,9 L8,15 M2,9 H18","К устройствам",16);
+            // Compensate for the baseline of Segoe UI in the centred button.
+            ((TextBlock)caption.Children[1]).Margin=new Thickness(8,0,0,4.5);
+            Click(card,caption,556,532,280,42,Dismiss,false,false,"К устройствам");
         }
     }
 }

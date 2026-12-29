@@ -1,7 +1,8 @@
-"""VKB T-Rudder Mk.IV studio illustration.
+"""VKB T-Rudder Mk.IV and Mk.V studio illustrations.
 
     blender --background --factory-startup --python-exit-code 1 --python mk4.py -- --quality
 
+Add --mkv for the Mk.V. Pose ranges from -1 to 1 in steps of 1/16.
 The model is constructed procedurally from front and side product photographs.
 The dimensions below are approximate and must not be used for fabrication.
 """
@@ -25,6 +26,7 @@ parser.add_argument('--pose', type=float, default=0)
 parser.add_argument('--directory', type=Path, default=Path(__file__).resolve().parent)
 parser.add_argument('--save', action='store_true')
 parser.add_argument('--gallery',action='store_true')
+parser.add_argument('--mkv',action='store_true')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
 assert bpy.app.background, 'Run in background mode'
 assert -1 <= args.pose <= 1
@@ -32,13 +34,20 @@ base=args.directory.resolve()
 base.mkdir(exist_ok=True,parents=True)
 digest=hashlib.sha256(Path(__file__).read_bytes()+Path(__file__).with_name('parts.py').read_bytes()+str(args).encode()).hexdigest()[:12]
 key=uuid.uuid4().hex+'_'+digest
-out=base / ('mk4_'+('hero_' if args.quality else 'proof_')+f'{round(16+args.pose*16):02d}_'+key+'.png')
+out=base / (('mk5_' if args.mkv else 'mk4_')+('hero_' if args.quality else 'proof_')+f'{round(16+args.pose*16):02d}_'+key+'.png')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 helpers=Path(__file__).with_name("parts.py")
 exec(compile(helpers.read_bytes(),str(helpers),'exec'))
+if args.mkv:
+    # Mk.V has broad ribbed toe extrusions, two shoulder screws per
+    # extrusion, light knurled tie rods and a revised sensor assembly.
+    tread=mat('Clear anodised aluminium',(.48,.52,.53),.67,.31,.08)
+    sleeve=mat('Satin rod sleeve',(.36,.42,.45),.58,.43,.19)
+    brass=mat('Yellow zinc eye washers',(.73,.45,.12),.76,.29)
+    tile=mat('Satin black heel rests',(.024,.026,.031),.4,.42,.15)
 collection('Structural rails')
 # 400 x 240 mm envelope, two widely separated grooved aluminium rails.
-for y,half in [(-73,166),(108,190)]:
+for y,half in [(-73,151 if args.mkv else 166),(108,190)]:
     cross=[(-11,2),(-11,5.1),(-10,6),(-10,7),(-11,8),(-11,10),(-9.8,11),(-9.8,12),(-11,13),(-11,17.2),
            (-3.4,17.2),(-3.4,14.7),(-6.5,14.7),(-6.5,11.8),(6.5,11.8),(6.5,14.7),(3.4,14.7),(3.4,17.2),
            (11,17.2),(11,12),(10,11),(10,9),(11,8),(11,2)]
@@ -53,13 +62,14 @@ for y,half in [(-73,166),(108,190)]:
 
 collection('Heel platforms')
 for side in (-1,1):
-    x=side*135
-    a,b=x-41,x+41
+    x=side*(124 if args.mkv else 135)
+    width=38 if args.mkv else 41
+    a,b=x-width,x+width
     # Continuous rolled nose and flat landing with a folding lip.
     section=[(-26,21),(-100,21)]+arc(-100,1.9,19.1,94,180,22)+[(-116.1,1.9)]
     section+=arc(-100,1.9,16.1,176,90,22)+[(-26,18)]
     xplate('Heel platform',a,b,section,tile,.42)
-    legend('T-RUDDER MKIV',(x,-33.5,21.04),6.42)
+    legend('T-RUDDER MKV' if args.mkv else 'T-RUDDER MKIV',(x,-33.5,21.04),6.42)
     box('Heel clamp',(x,-73,17.58),(77,19,1.03),oxide,.26)
     box('Heel support',(x,-102,8.75),(78,3.8,16.65),oxide,.6)
     box('Heel liner',(x,-101,1),(78.6,13,2),rubber,.75)
@@ -95,6 +105,8 @@ for s in (-1,1):
     arrow=[(16,79.55),(20,79.55),(20,78.08),(24.5,80),(20,81.92),(20,80.45),(16,80.45)]
     zplate('Direction marker',53.89,53.94,[(x*s,y) for x,y in arrow],ink)
     legend('NO STEP',(s*20,7,53.94),5.9,-90*s)
+    if args.mkv:
+        legend('LWD' if s<0 else 'RWD',(s*31,80,53.94),4.05)
 box('Inner baffle',(0,-50,33),(64,3,23.3),oxide,1.2)
 for s in (-1,1):
     socket('Baffle screw',(s*22,-51.5,34),-Y,3.8,2.15)
@@ -131,6 +143,21 @@ for x,y,r in [(0,32,8),(0,-15,4.8),(21,-28,5)]:
     cyl('Adjustment spacer',(x,y,55.21),(x,y,56.15),r*.78,phos,.22)
     socket('Adjustment screw',(x,y,56.15),Z,r*.74,2.4)
 cyl('Second spring position',(30,-28,53.74),(30,-28,54.03),2.85,groove,.1)
+if args.mkv:
+    legend('NORM  HIGH',(25,-36,53.94),3.12)
+    legend('FORCE',(25,-40,53.94),3.7)
+    # BlackBox 3 bus receptacle, facing the back rail.
+    pcb=mat('Sensor board',(.014,.11,.056),.21,.38)
+    box('Sensor card',(0,73,23),(38,41,3.8),pcb,.42)
+    box('RJ45 shield',(0,85,31.7),(16.4,18,14.2),zinc,.52)
+    box('RJ45 socket',(0,94.08,31.5),(13.7,.45,10.6),groove,.21)
+    box('Latch clearance',(0,94.06,37),(6,.54,2.1),groove,.23)
+    for i in range(8):
+        box('Contact',((i-3.5)*1.23,94.32,28.5),(.62,.27,2.8),brass,.085)
+    for s in (-1,1):
+        socket('Board screw',(s*14.5,89,24.86),Z,2.74,1.37)
+        cyl('Tensioner recess',(s*41.8,-7,34),(s*42.08,-7,34),3.6,groove,.09)
+    cyl('Return spring shroud',(-11,-20,8.8),(11,-20,8.8),5.72,rubber,.32)
 
 for s in (-1,1):
     collection(('Port' if s<0 else 'Starboard')+' linkage')
@@ -141,9 +168,20 @@ for s in (-1,1):
         return -64+a*cos(angle)-b*sin(angle),36+a*sin(angle)+b*cos(angle)
     # Pressed plate with a rounded elbow, ramp and two concentric eyes.
     profile=arc(-64,36,11,214,393,21)
-    profile += [(-38.7,61.7),(-35,64),(-31,64.7),(44,64.7),(50,65.6),(83,80)]
-    profile += arc(80,88,8.5,-66,113,18)
-    profile += [(48,82),(41,80),(-38,80)]
+    profile += [(-38.7,61.7),(-35,64),(-31,64.7)]
+    if args.mkv:
+        # All section points and both bolts follow the same lever pivot.
+        pitch_toe=radians(15)
+        def toe_point(u,v):
+            return (78+u*cos(pitch_toe)-v*sin(pitch_toe),
+                    79+u*sin(pitch_toe)+v*cos(pitch_toe))
+        profile += [(42,64.7),toe_point(-24,-7.3)]
+        profile += [toe_point(u,v) for u,v in arc(24,0,7.3,-90,90,18)]
+        profile += [toe_point(-23,7.3),(42,80),(-38,80)]
+    else:
+        profile += [(44,64.7),(50,65.6),(83,80)]
+        profile += arc(80,88,8.5,-66,113,18)
+        profile += [(48,82),(41,80),(-38,80)]
     profile += arc(-38,61,19,95,147,10)
     xplate('Pedal lever',s*56,s*62,[arm(y,z) for y,z in profile],powder,.92)
     # Flanged bearing assembly. Side screws go through the two ears.
@@ -155,11 +193,25 @@ for s in (-1,1):
     cyl('Pivot seal',(s*49.7,-64,36),(s*55,-64,36),9.35,groove,.34)
     cyl('Pivot washer',(s*61.9,-64,36),(s*63.3,-64,36),8.2,alloy,.25)
     socket('Pivot cap',(s*63.3,-64,36),s*X,5.9,3.25)
-    y,z=arm(80,88)
-    fluted('Ribbed aluminium pedal',(s*61.93,y,z),(s*200,y,z),12.1,toe,57,.43)
-    cyl('Pedal collar',(s*60.7,y,z),(s*64.5,y,z),9.3,phos,.51)
-    cyl('Spool washer',(s*54.1,y,z),(s*56.1,y,z),6.8,alloy,.39)
-    socket('Pedal fixing bolt',(s*54.12,y,z),-s*X,5.75,3.56)
+    if args.mkv:
+        # Rounded ends of a 62 mm deep extrusion. The top ridges are
+        # continuous with the main cross-section, leaving no stacked faces.
+        section=arc(-24,0,7,90,270,24)+arc(24,0,7,-90,90,24)
+        for i in range(16):
+            u=24-3*i
+            section += [(u-.48,7.07),(u-.98,6.23),(u-1.73,6.23),(u-2.25,7.07)]
+        xplate('Mk.V ribbed tread',s*61.96,s*196,
+               [arm(*toe_point(u,v)) for u,v in section],tread,.17)
+        for dx in (-24,24):
+            y,z=arm(*toe_point(dx,0))
+            cyl('Pad washer',(s*54.68,y,z),(s*56.05,y,z),5.48,phos,.26)
+            socket('Pad screw',(s*54.7,y,z),-s*X,4.76,3.36)
+    else:
+        y,z=arm(80,88)
+        fluted('Ribbed aluminium pedal',(s*61.93,y,z),(s*200,y,z),12.1,toe,57,.43)
+        cyl('Pedal collar',(s*60.7,y,z),(s*64.5,y,z),9.3,phos,.51)
+        cyl('Spool washer',(s*54.1,y,z),(s*56.1,y,z),6.8,alloy,.39)
+        socket('Pedal fixing bolt',(s*54.12,y,z),-s*X,5.75,3.56)
     # The upper swivel follows a different, shorter radius than the foot bar.
     j,k=arm(-40,71)
     near=vec((s*47,j,k))
@@ -175,11 +227,16 @@ for s in (-1,1):
     turn('Link eye',far,Z,[(-5,6.45),(-3.3,8.95),(2.2,8.95),(4.5,7.35)],zinc,48,.47)
     cyl('Eye washer',far+Z*4.4,far+Z*5.8,6.42,steel,.23)
     cyl('Locking nut',far+Z*5.64,far+Z*10,5.3,steel,.4,6)
+    if args.mkv:
+        cyl('Rod end race',far+Z*4.25,far+Z*5.25,7.55,brass,.27)
     d=far-near
     cyl('Tie stud',near+d*.068,near+d*.94,3.1,steel,.41)
     for q in [.163,.821]:
         cyl('Jam nut',near+d*q,near+d*(q+.052),5.41,zinc,.42,6)
-    fluted('Turnbuckle sleeve',near+d*.214,near+d*.824,5.75,linkmat,34,.25)
+    if args.mkv:
+        fluted('Turnbuckle sleeve',near+d*.214,near+d*.824,5.92,sleeve,41,.25)
+    else:
+        fluted('Turnbuckle sleeve',near+d*.214,near+d*.824,5.75,linkmat,34,.25)
 
 collection('Camera')
 camera=bpy.data.cameras.new('Product lens')
@@ -190,7 +247,7 @@ camera.lens=107
 camera.sensor_width=36
 camera.dof.use_dof=False
 pitch,az=radians(args.elevation),radians(args.yaw)
-target=vec((0,0,36))
+target=vec((0,0,41 if args.mkv and not args.gallery else 36))
 distance=(482 if args.gallery else 430)*camera.lens/camera.sensor_width
 ob.location=coord(target+vec((sin(az)*cos(pitch),-cos(az)*cos(pitch),sin(pitch)))*distance)
 aim(ob,target)
@@ -226,7 +283,7 @@ except Exception as error:
 bpy.context.view_layer.update()
 print('PARTS',len(partlist),'FRAME',render.resolution_x,render.resolution_y)
 if args.save:
-    bpy.ops.wm.save_as_mainfile(filepath=str(base/('T-Rudder_Mk_IV_'+key+'.blend')))
+    bpy.ops.wm.save_as_mainfile(filepath=str(base/(('T-Rudder_Mk_V_' if args.mkv else 'T-Rudder_Mk_IV_')+key+'.blend')))
 if args.qa:
     sys.path.insert(0,str(args.qa.resolve()))
     import qa_check

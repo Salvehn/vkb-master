@@ -164,9 +164,18 @@ namespace Rudder
             AnimateDialog(p);
             Text(p,title,28,21,448,21,Ink.Paper,true);return p;
         }
+        void RestoreDialog(Border prior)
+        {
+            shade.Children.Clear();
+            shade.Children.Add(prior);
+            SetLeft(prior,(shade.Width-prior.Width)/2);
+            SetTop(prior,(Height-prior.Height)/2);
+            AnimateDialog((Canvas)prior.Child);
+        }
+        Action returnToDialog;
         internal void Dismiss()
         {
-            if(galleryBack!=null){var back=galleryBack;galleryBack=null;back();return;}
+            if(returnToDialog!=null){var back=returnToDialog;returnToDialog=null;back();return;}
             updateCard=null;
             motionScan=null;deviceCard=null;
             shade.BeginAnimation(OpacityProperty,null);
@@ -180,7 +189,7 @@ namespace Rudder
             var p=Dialog(title,240);
             Text(p,body,28,65,452,15,Ink.Soft,false,false,TextAlignment.Left,94);
             var no=Click(p,"Отмена",176,170,126,42,Dismiss);
-            Click(p,yes,312,170,168,42,delegate{Dismiss();fn();},true);
+            Click(p,yes,312,170,168,42,delegate{ returnToDialog=null;Dismiss();fn(); },true);
             no.Focus();
         }
         internal void ProfileDialog(bool create)
@@ -202,8 +211,10 @@ namespace Rudder
             if(!create && cfg.Profiles.Count>1)
             {
                 Click(p,"Удалить",28,198,102,42,delegate{
+                    var editor=(Border)p.Parent;
                     Confirm("Удалить профиль?","Профиль «"+cfg.Selected.Name+"» будет удалён. Общая калибровка сохранится.","Удалить",delegate{
                         cfg.Profiles.RemoveAt(cfg.Current);cfg.Current=0;SyncProfiles();Changed();});
+                    returnToDialog=delegate{RestoreDialog(editor);name.Focus();};
                 },false,true).Foreground=Ink.B("#FF927B");
             }
             Click(p,"Отмена",204,198,116,42,Dismiss);

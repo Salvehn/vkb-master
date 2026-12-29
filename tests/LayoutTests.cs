@@ -29,8 +29,27 @@ namespace Rudder
                         top=Math.Min(top,y);bottom=Math.Max(bottom,y);
                     }
                 }
-            if(bottom<top)throw new Exception("Missing step text or icon");
+            if(bottom<top)throw new Exception("Missing text or icon");
             return region.Y+(top+bottom+1)*.5;
+        }
+
+        public static void VerifyBack(Dashboard dash,Button back)
+        {
+            double worst=0;
+            var group=(StackPanel)back.Content;
+            var arrow=(FrameworkElement)group.Children[0];
+            var text=(TextBlock)group.Children[1];
+            foreach(double scale in new[]{1,1.25,1.5,2})
+            {
+                var image=Check.Render(dash,"mkv"+(int)(100*scale),scale);
+                double centre=back.TranslatePoint(new Point(0,back.ActualHeight/2),dash.Desktop).Y*scale;
+                double a=InkY(image,arrow,dash,false),b=InkY(image,text,dash,false);
+                double error=Math.Max(Math.Abs(a-b),Math.Max(Math.Abs(a-centre),Math.Abs(b-centre)));
+                worst=Math.Max(worst,error);
+                Console.WriteLine("Gallery {0}%, arrow {1}, label {2}, centre {3}",scale*100,a,b,centre);
+            }
+            if(worst>1.5)throw new Exception("Gallery button alignment: "+worst+" px");
+            Console.WriteLine("PASS gallery button ink at 100–200%, maximum offset {0} px",worst);
         }
 
         public static void Verify(Dashboard dash)

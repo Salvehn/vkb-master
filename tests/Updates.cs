@@ -31,8 +31,8 @@ namespace Rudder
                 string key=signer.ToXmlString(false);
                 var json=new JavaScriptSerializer();
                 Func<string,string,ReleaseFile> item=(version,kind)=>{
-                    string name="TRudderControl-"+version+"-x64-"+kind+".exe";
-                    return new ReleaseFile {name=name,url=ReleasePlan.Releases+"/download/v"+version+"/"+name,sha256=hash,size=data.Length};
+                    string name="VKB-Master-x64-"+kind+".exe";
+                    return new ReleaseFile {name=name,url="https://github.com/Salvehn/vkb-master/releases/download/v"+version+"/"+name,sha256=hash,size=data.Length};
                 };
                 Func<string,string> body=v=>json.Serialize(new{schema=1,version=v,installer=item(v,"setup"),portable=item(v,"portable")});
                 Func<string,byte[]> sign=s=>{
@@ -44,6 +44,26 @@ namespace Rudder
                 string good=body("10.2.3");
                 var release=parse(good);
                 if(!release.Newer || parse(body("0.9.9")).Newer || parse(body(ReleasePlan.Current)).Newer) throw new Exception("version order");
+                // Re-sign each malformed target with a valid test key. The other
+                // asset stays correct so each independent check is exercised.
+                foreach(string kind in new[]{"setup","portable"})
+                foreach(Action<ReleaseFile> change in new Action<ReleaseFile>[] {
+                    a=>a.url=a.url.Replace("vkb-master","t-rudder-control"),
+                    a=>a.url=a.url.Replace("vkb-master","vkb-master-fork"),
+                    a=>a.url=a.url.Replace("/v10.2.3/","/v10.2.2/"),
+                    a=>a.url=a.url.Replace("/download/v10.2.3/","/latest/download/"),
+                    a=>a.url+="?download=1",
+                    a=>a.url=a.url.Replace("-x64-","-10.2.3-x64-"),
+                    a=>a.name=a.name.Replace("-x64-","-10.2.3-x64-")
+                })
+                {
+                    var setup=item("10.2.3","setup");
+                    var portable=item("10.2.3","portable");
+                    change(kind=="setup"?setup:portable);
+                    try { parse(json.Serialize(new {schema=1,version="10.2.3",installer=setup,portable=portable})); }
+                    catch(InvalidDataException) { continue; }
+                    throw new Exception("Accepted mismatched signed "+kind+" target");
+                }
                 ExpectFailure(delegate{ReleasePlan.Parse(sign(good));});
                 ExpectFailure(delegate{parse(body("1.2"));});
                 ExpectFailure(delegate{parse(body("01.02.03"));});

@@ -14,13 +14,17 @@ if(!(Test-Path -LiteralPath $driver)){
 if((Get-FileHash $driver).Hash -ne 'EF569A3105CD301B89580F18F60C66B339E95296ACF2C0DFCAF4B4BBF8AB68FE'){throw 'Unexpected driver file'}
 $flags+="/resource:$root\src\Theme.xaml,theme.xaml"
 $flags+="/resource:$root\assets\updates.xml,updates.xml"
-foreach($pose in Get-ChildItem "$root\assets" -Filter 'pedals-*.png'){
-    $slot=$pose.Name.Split('-')[1]
-    $flags+="/resource:$($pose.FullName),pedals-$slot.png"
+foreach($pedals in 'pedals','pedals5'){
+    foreach($n in 0..32){
+        $slot=$n.ToString('00')
+        $poses=@(Get-ChildItem "$root\assets" -Filter "$pedals-$slot-*.png")
+        if ($poses.Count -ne 1) {throw "Expected one pose for $pedals-$slot"}
+        $flags+="/resource:$($poses[0].FullName),$pedals-$slot.png"
+    }
 }
-foreach($family in 'pedals','gladiator','gunfighter','stecs','gnx','sem','fsm'){
+foreach($family in 'pedals','pedals5','gladiator','gunfighter','stecs','gnx','sem','fsm'){
     foreach($suffix in '','_a','_b'){
-        if($family -eq 'pedals' -and !$suffix){continue}
+        if($family -in 'pedals','pedals5' -and !$suffix){continue}
         $key=$family+$suffix
         $files=@(Get-ChildItem "$root\assets" -Filter "vkb-$key-*.png")
         if ($files.Count -ne 1) {throw "Expected one model render for $key"}
@@ -47,6 +51,6 @@ if($Package){
     if($Quick){throw 'Use -Package without -Quick'}
     $version=[Reflection.AssemblyName]::GetAssemblyName("$root\TRudderControl.exe").Version.ToString(3)
     $dist=[IO.Directory]::CreateDirectory("$root\dist").FullName
-    Copy-Item -LiteralPath "$root\TRudderControl.exe" -Destination "$dist\TRudderControl-$version-x64-portable.exe" -Force
+    Copy-Item -LiteralPath "$root\TRudderControl.exe" -Destination "$dist\VKB-Master-x64-portable.exe" -Force
     & "$root\installer\BuildInstaller.ps1" -App "$root\TRudderControl.exe" -Version $version -OutDir $dist -Icon $icon
 }

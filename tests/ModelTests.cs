@@ -25,7 +25,8 @@ namespace Rudder
         }
         public static void Verify()
         {
-            string[] names={"T-Rudder Mk.IV","Gladiator NXT EVO","Gunfighter Mk.IV","STECS Mk.II","GNX THQ","GNX SEM","GNX FSM-GA"};
+            var names=Dashboard.Products;
+            int width=240*names.Length;
             var all=new DrawingVisual();
             var hero=new DrawingVisual();
             RenderOptions.SetBitmapScalingMode(all,BitmapScalingMode.HighQuality);
@@ -33,9 +34,9 @@ namespace Rudder
             using(var dc=all.RenderOpen())
             using(var h=hero.RenderOpen())
             {
-                dc.DrawRectangle(Ink.B(Ink.Back),null,new Rect(0,0,1680,768));
-                h.DrawRectangle(Ink.B(Ink.Back),null,new Rect(0,0,1560,1116));
-                for(int i=0;i<7;i++)
+                dc.DrawRectangle(Ink.B(Ink.Back),null,new Rect(0,0,width,768));
+                h.DrawRectangle(Ink.B(Ink.Back),null,new Rect(0,0,2072,1116));
+                for(int i=0;i<names.Length;i++)
                 {
                     var key=Dashboard.Series[i];
                     Ink.Text(dc,names[i],120+240*i,25,Ink.Paper,18);
@@ -47,8 +48,7 @@ namespace Rudder
                         dc.DrawRoundedRectangle(Ink.B(Ink.Card),null,box,8,8);
                         HardwareArt.Product(dc,id,box);
                     }
-                    if(i==0)continue;
-                    int x=20+(i-1)%3*512,y=20+(i-1)/3*546;
+                    int x=20+i%4*512,y=20+i/4*546;
                     var surface=new RadialGradientBrush(Color.FromRgb(54,63,76),Color.FromRgb(22,27,34)){RadiusX=.69,RadiusY=.68};
                     h.DrawRoundedRectangle(surface,Ink.Line(Ink.Border),new Rect(x,y,496,530),16,16);
                     HardwareArt.Product(h,key,new Rect(x+10,y+6,476,462));
@@ -56,9 +56,9 @@ namespace Rudder
                     Ink.Text(h,names[i],x+65,y+494,Ink.Paper,24,0);
                 }
             }
-            Save(all,1680,768,"turns");
-            Save(hero,1560,1116,"lineup");
-            Console.WriteLine("PASS 21 product views, transparent borders and silhouette area");
+            Save(all,width,768,"turns");
+            Save(hero,2072,1116,"lineup");
+            Console.WriteLine("PASS {0} product views, transparent borders and silhouette area",names.Length*3);
         }
         static void Save(DrawingVisual picture,int w,int h,string id)
         {

@@ -12,9 +12,10 @@ foreach ($number in $Version.Split('.')) {
 }
 $App = (Get-Item -LiteralPath $App -ErrorAction Stop).FullName
 if (-not (Test-Path -LiteralPath $App -PathType Leaf)) { throw "Missing application: $App" }
+if ([Reflection.AssemblyName]::GetAssemblyName($App).Version.ToString(3) -cne $Version) { throw 'Application and installer versions differ.' }
 if ($Icon) { $Icon = (Get-Item -LiteralPath $Icon -ErrorAction Stop).FullName }
 $OutDir = [IO.Directory]::CreateDirectory($OutDir).FullName
-$destination = Join-Path $OutDir "TRudderControl-$Version-x64-setup.exe"
+$destination = Join-Path $OutDir 'VKB-Master-x64-setup.exe'
 if ($destination -eq $App) { throw 'Installer path conflicts with application path.' }
 
 function Find-NSISCompiler {
