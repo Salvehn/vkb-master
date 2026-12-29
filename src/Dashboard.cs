@@ -40,6 +40,7 @@ namespace Rudder
         public Dashboard(string path,bool live)
         {
             file=path;
+            animate=live && SystemParameters.ClientAreaAnimation;
             string message;
             cfg=Config.Read(file,out message);
             saveState=File.Exists(file)?"Профиль сохранён":"Автосохранение";
@@ -59,7 +60,7 @@ namespace Rudder
             PreviewKeyDown+=Keys;
             timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(32)};
             timer.Tick+=delegate{Refresh();};
-            if(live) timer.Start();
+            if(live){timer.Start(); PedalArt.WarmImages();}
         }
         void TextElementFont()
         {
@@ -179,12 +180,15 @@ namespace Rudder
         internal void Go(int index)
         {
             if(wizard!=null && selected!=index) { Notice("Сначала завершите или отмените калибровку"); return; }
+            int previous=selected;
             selected=index;
             for(int i=0;i<pages.Length;i++) {
                 pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;
                 tabs[i].Foreground=Ink.B(i==index?Ink.Hot:Ink.Soft);
             }
-            SetLeft(highlight,GetLeft(tabs[index])+5); highlight.Width=tabs[index].Width-10;
+            PageMotion(previous,index);
+            if(index==0)UpdateHome();
+            if(index==1)UpdateCalibration();
             if(index==3) UpdateGame();
         }
         void Keys(object source,KeyEventArgs e)
@@ -245,7 +249,7 @@ namespace Rudder
         {
             if(disposed) return;
             disposed=true;
-            timer.Stop();DisposeUpdates();engine.Dispose(); if(dirty) SaveNow();
+            timer.Stop();StopDrawing();DisposeUpdates();engine.Dispose(); if(dirty) SaveNow();
         }
     }
 }

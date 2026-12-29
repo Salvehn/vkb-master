@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -10,14 +11,20 @@ namespace Rudder
     // The base and camera stay fixed. Only the levers, their bars and the links move.
     public sealed class PedalArt : FrameworkElement
     {
-        static readonly BitmapSource[] shots=new BitmapSource[9];
-        int current=4;
+        static readonly BitmapSource[] shots=new BitmapSource[33];
+        int current=16;
+        internal static void WarmImages()
+        {
+            ThreadPool.QueueUserWorkItem(delegate{
+                for(int d=1;d<=16;d++) { Shot(16-d);Shot(16+d); }
+            });
+        }
         double position;
         public double Position {
             get{return position;}
             set{
                 position=double.IsNaN(value)?0:Math.Max(-1,Math.Min(1,value));
-                int index=4+(int)Math.Round(position*4);
+                int index=16+(int)Math.Round(position*16);
                 if(index!=current){current=index;InvalidateVisual();}
             }
         }
@@ -26,7 +33,7 @@ namespace Rudder
             IsHitTestVisible=false;
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
         }
-        static BitmapSource Shot(int i)
+        internal static BitmapSource Shot(int i)
         {
             if(shots[i]==null)
             {
@@ -37,7 +44,7 @@ namespace Rudder
                     var bmp=new BitmapImage();
                     bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;
                     bmp.StreamSource=stream;bmp.EndInit();
-                    bmp.Freeze();shots[i]=bmp;
+                    bmp.Freeze();Interlocked.CompareExchange(ref shots[i],bmp,null);
                 }
             }
             return shots[i];

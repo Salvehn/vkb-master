@@ -42,6 +42,6 @@ GitHub Actions собирает проект при изменениях main. �
 
 ## Модель и компоненты
 
-В model/mk4.py находится процедурная модель для Blender 5.2. В приложении используются девять заранее отрендеренных положений механизма. Геометрия построена по фотографиям и предназначена для визуализации. [Вид спереди](https://cdn.shopify.com/s/files/1/0571/3192/5689/products/VKBT-RuddersMkIVfront_800x.jpg?v=1621165660) · [Вид сбоку и обзор Mk.IV](https://nerdtechy.com/vkb-sim-t-rudder-mk-iv-flight-simulator-pedals-review)
+В model/mk4.py находится процедурная модель для Blender 5.2. Для плавной анимации педалей используются 33 заранее отрендеренных положения механизма. Переходы между экранами и анимация индикатора не меняют сигнал для игры. Геометрия построена по фотографиям и предназначена для визуализации. [Вид спереди](https://cdn.shopify.com/s/files/1/0571/3192/5689/products/VKBT-RuddersMkIVfront_800x.jpg?v=1621165660) · [Вид сбоку и обзор Mk.IV](https://nerdtechy.com/vkb-sim-t-rudder-mk-iv-flight-simulator-pedals-review)
 
 [Лицензия vJoy](vjoy-license.txt)

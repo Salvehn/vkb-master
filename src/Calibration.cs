@@ -114,8 +114,8 @@ namespace Rudder
             if(wizard!=null) wizard.Feed(a,reading.Frame.Sequence,time.ElapsedMilliseconds);
             int k=wizard==null?-1:wizard.Step;
             Limits limits=wizard!=null?wizard.Result:valid?cfg.GetLimits(a):null;
-            calMeter.Update(valid,rawX,k==4?limits.Normalize(a.Value):rawX);
-            calArt.Position=k==1?-1:k==2?1:k==0 || k==3?0:valid?limits.Normalize(a.Value):0;
+            double requested=k==1?-1:k==2?1:k==0 || k==3?0:valid?limits.Normalize(a.Value):0;
+            BeginDrawing(1,valid,rawX,k==4?limits.Normalize(a.Value):rawX,requested);
             calStep.Text=k<0?"ПЕРЕД НАЧАЛОМ":k==4?"ПРОВЕРКА":"ШАГ "+(k+1)+" ИЗ 4";
             string[] titles={"Калибровка педалей","Отпустите педали","Нажмите левую педаль","Нажмите правую педаль","Вернитесь в центр","Проверьте результат"};
             string[] guides={

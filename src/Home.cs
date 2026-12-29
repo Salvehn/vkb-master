@@ -112,9 +112,7 @@ namespace Rudder
             percent.Text=ok?Pct(reading.Output):"—";
             raw.Text="Вход    "+(ok?Pct(reading.Input):"—");
             processed.Text="Выход    "+(ok?Pct(reading.Output):"—");
-            art.Position=reading.Input;
-            meter.Update(ok,reading.Input,reading.Output);
-            curve.Update(ok,reading.Input,reading.Output);
+            BeginDrawing(0,ok,reading.Input,reading.Output,reading.Input);
         }
 
         Canvas Dialog(string title,int h)
@@ -123,11 +121,13 @@ namespace Rudder
             shade.Visibility=Visibility.Visible;
             for(int i=0;i<Children.Count-1;i++) Children[i].IsEnabled=false;
             var p=Panel(shade,(W-510)/2,(H-h)/2,510,h);
+            AnimateDialog(p);
             Text(p,title,28,21,448,21,Ink.Paper,true);return p;
         }
         internal void Dismiss()
         {
             updateCard=null;
+            shade.BeginAnimation(OpacityProperty,null);
             shade.Visibility=Visibility.Collapsed;
             shade.Children.Clear();
             for(int i=0;i<Children.Count-1;i++) Children[i].IsEnabled=true;

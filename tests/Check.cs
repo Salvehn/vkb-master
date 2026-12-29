@@ -83,8 +83,10 @@ namespace Rudder
                     dash.Go(3);dash.Refresh();Render(dash,"game");
                 }
                 dash.Go(0);
-                for(int pos=0;pos<=8;pos++){
-                    Fake(dash,1+pos,Math.Min(2047,pos*256));
+                for(int pos=0;pos<=32;pos++){
+                    var image=PedalArt.Shot(pos);
+                    Assert(image.IsFrozen && image.PixelWidth==905 && image.PixelHeight==495,"instrument frames");
+                    Fake(dash,1+pos,Math.Min(2047,pos*64));
                     dash.Measure(new Size(Dashboard.W,Dashboard.H));dash.Arrange(new Rect(0,0,Dashboard.W,Dashboard.H));dash.UpdateLayout();
                 }
                 for(int i=1;i<=250;i++) Fake(dash,i,1024+(int)(900*Math.Sin(i*.062)*Math.Cos(i*.021)));
@@ -124,6 +126,7 @@ namespace Rudder
                 Assert(dash.cfg.Axis=="Rz","axis switch");
                 dash.Go(0);Offline(dash);
                 Assert(dash.reading.Axis==null && !dash.engine.Active,"offline");
+                MotionTests.Verify(dash);
             }
             string error;var copy=Config.Read(path,out error);
             Assert(error=="" && copy.Profiles.Last().Name=="Проверка" && copy.Selected.Expo==66 &&

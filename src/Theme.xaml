@@ -10,12 +10,21 @@
       <Setter.Value><ControlTemplate TargetType="Button">
         <Grid>
           <Border CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
-          <Border x:Name="tint" Background="Transparent" CornerRadius="7"/>
+          <Border x:Name="tint" Background="#16FFFFFF" Opacity="0" CornerRadius="7"/>
+          <Border x:Name="ring" CornerRadius="7"/>
           <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
         </Grid>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tint" Property="Background" Value="#13FFFFFF"/></Trigger>
-          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="tint" Property="BorderBrush" Value="#FF934E"/><Setter TargetName="tint" Property="BorderThickness" Value="1"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Setter TargetName="tint" Property="Opacity" Value="1"/>
+            <Trigger.EnterActions><BeginStoryboard><Storyboard>
+              <DoubleAnimation Storyboard.TargetName="tint" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.11" FillBehavior="Stop"/>
+            </Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard>
+              <DoubleAnimation Storyboard.TargetName="tint" Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.14" FillBehavior="Stop"/>
+            </Storyboard></BeginStoryboard></Trigger.ExitActions>
+          </Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ring" Property="BorderBrush" Value="#FF934E"/><Setter TargetName="ring" Property="BorderThickness" Value="1"/></Trigger>
           <Trigger Property="IsPressed" Value="True"><Setter TargetName="tint" Property="Background" Value="#25000000"/></Trigger>
           <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".42"/></Trigger>
         </ControlTemplate.Triggers>
@@ -83,10 +92,23 @@
             <Track.Thumb>
               <Thumb Width="18" Height="20">
                 <Thumb.Template><ControlTemplate TargetType="Thumb">
-                  <Grid>
-                    <Ellipse Fill="#FF803E" Width="16" Height="16"/>
+                  <Grid x:Name="handle" RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
+                    <Ellipse Fill="#FF884E" Width="16" Height="16"/>
                     <Ellipse Fill="#FFF1E7" Width="7" Height="7"/>
                   </Grid>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                      <Trigger.EnterActions><BeginStoryboard><Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="handle" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.17" Duration="0:0:0.11"/>
+                        <DoubleAnimation Storyboard.TargetName="handle" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.17" Duration="0:0:0.11"/>
+                      </Storyboard></BeginStoryboard></Trigger.EnterActions>
+                      <Trigger.ExitActions><BeginStoryboard><Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="handle" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.14"/>
+                        <DoubleAnimation Storyboard.TargetName="handle" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.14"/>
+                      </Storyboard></BeginStoryboard></Trigger.ExitActions>
+                    </Trigger>
+                  </ControlTemplate.Triggers>
                 </ControlTemplate></Thumb.Template>
               </Thumb>
             </Track.Thumb>
@@ -110,11 +132,21 @@
       <Grid Background="Transparent">
         <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left" />
         <Border x:Name="toggle" CornerRadius="11" Width="40" Height="22" Background="#474E5A" HorizontalAlignment="Right">
-          <Ellipse x:Name="knob" Fill="#F5F7FA" Margin="3" Width="16" HorizontalAlignment="Left"/>
+          <Ellipse x:Name="knob" Fill="#F5F7FA" Margin="3" Width="16" HorizontalAlignment="Left">
+            <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
+          </Ellipse>
         </Border>
       </Grid>
       <ControlTemplate.Triggers>
-        <Trigger Property="IsChecked" Value="True"><Setter TargetName="toggle" Property="Background" Value="#FF803E"/><Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
+        <Trigger Property="IsChecked" Value="True">
+          <Setter TargetName="toggle" Property="Background" Value="#FF884E"/>
+          <Trigger.EnterActions><BeginStoryboard><Storyboard>
+            <DoubleAnimation Storyboard.TargetName="knob" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="18" Duration="0:0:0.16" DecelerationRatio="0.8"/>
+          </Storyboard></BeginStoryboard></Trigger.EnterActions>
+          <Trigger.ExitActions><BeginStoryboard><Storyboard>
+            <DoubleAnimation Storyboard.TargetName="knob" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="0" Duration="0:0:0.16" DecelerationRatio="0.8"/>
+          </Storyboard></BeginStoryboard></Trigger.ExitActions>
+        </Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>

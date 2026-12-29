@@ -31,7 +31,7 @@ base=args.directory.resolve()
 base.mkdir(exist_ok=True,parents=True)
 digest=hashlib.sha256(Path(__file__).read_bytes()+str(args).encode()).hexdigest()[:12]
 key=uuid.uuid4().hex+'_'+digest
-out=base / ('mk4_'+('hero_' if args.quality else 'proof_')+f'{round(4+args.pose*4):02d}_'+key+'.png')
+out=base / ('mk4_'+('hero_' if args.quality else 'proof_')+f'{round(16+args.pose*16):02d}_'+key+'.png')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.unit_settings.system='METRIC'
