@@ -4,7 +4,7 @@
 
 [Скачать для Windows](https://github.com/Salvehn/t-rudder-control/releases/latest) · [Инструкция](Guide.md) · [История выпусков](https://github.com/Salvehn/t-rudder-control/releases)
 
-![Главное окно с показаниями оси Rx](docs/dashboard-df9dabd7bc724695bc056d9df6a5e7a4-6A3390095763.png)
+![Главное окно с показаниями оси Rx](docs/dashboard-0c9389feb4084a6e9fe0be16269593b8-338F68E24D7C.png)
 
 ## Как начать
 

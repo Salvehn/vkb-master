@@ -66,14 +66,16 @@ namespace Rudder
                 double y=61+i*57;
                 Text(right,labels[i],25,y,336,15).ToolTip=tips[i];
                 Box(right,360,y-3,130,27,"#141922",6,"#303844");
-                values[i]=Text(right,"",384,y,82,14,Ink.Hot,true,true,TextAlignment.Center);
+                values[i]=Text(right,"",390,y,70,14,Ink.Hot,true,true,TextAlignment.Center);
                 var s=controls[i]=Place(right,new Slider{Minimum=i==2?-75:0,Maximum=max[i],
                     TickFrequency=tick[i],SmallChange=tick[i],LargeChange=tick[i]*4,
                     IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,ToolTip=tips[i]},22,y+22,470,23);
                 System.Windows.Automation.AutomationProperties.SetName(s,labels[i]);
                 s.ValueChanged+=delegate{ChangeControls();};
-                var decrease=Click(right,Icon("M0,6 H12",12),361,y-2,27,25,delegate{SetStep(s,-1);},false,true,"Уменьшить — "+labels[i]);
-                var increase=Click(right,Icon(Cross,12),462,y-2,27,25,delegate{SetStep(s,1);},false,true,"Увеличить — "+labels[i]);
+                var decrease=Click(right,Icon("M0,6 H12",12),361,y-2,28,25,delegate{SetStep(s,-1);},false,true,"Уменьшить — "+labels[i]);
+                var increase=Click(right,Icon(Cross,12),461,y-2,28,25,delegate{SetStep(s,1);},false,true,"Увеличить — "+labels[i]);
+                decrease.Tag="StepLeft";increase.Tag="StepRight";
+                decrease.Background=increase.Background=Ink.B("#212833");
                 decrease.Foreground=increase.Foreground=Ink.B("#D9E1EB");
                 s.MouseWheel+=delegate(object sender,MouseWheelEventArgs e){ SetStep(s,Math.Sign(e.Delta));e.Handled=true;};
             }
@@ -119,6 +121,7 @@ namespace Rudder
         {
             shade.Children.Clear();
             shade.Visibility=Visibility.Visible;
+            updateButton.IsEnabled=false;
             for(int i=0;i<Children.Count-1;i++) Children[i].IsEnabled=false;
             var p=Panel(shade,(W-510)/2,(H-h)/2,510,h);
             AnimateDialog(p);

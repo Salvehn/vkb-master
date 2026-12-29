@@ -17,7 +17,7 @@ namespace Rudder
 {
     public sealed partial class Dashboard : Canvas, IDisposable
     {
-        public const int W=1100,H=780;
+        public const int W=1100,H=720;
         const double Body=1040;
         internal readonly Config cfg;
         readonly string file;
@@ -50,14 +50,16 @@ namespace Rudder
             TextElementFont();
             using(var src=Assembly.GetExecutingAssembly().GetManifestResourceStream("theme.xaml"))
                 Resources=(ResourceDictionary)XamlReader.Load(src);
-            Header(); InitUpdates(live);
-            for(int i=0;i<4;i++) pages[i]=Place(this,new Canvas {Visibility=Visibility.Collapsed},30,146,Body,568);
+            Header();
+            for(int i=0;i<4;i++) pages[i]=Place(this,new Canvas {Visibility=Visibility.Collapsed},30,86,Body,568);
             Home(); Calibration(); Diagnostics(); Game();
             Footer();
             shade=Place(this,new Canvas {Background=Ink.B("#B407090D"),Visibility=Visibility.Collapsed},0,0,W,H);
+            Desktop=BuildDesktop();
+            InitUpdates(live);
             SyncProfiles(); Go(0); Refresh();
             if(message.Length>0) Notice(message,8000);
-            PreviewKeyDown+=Keys;
+            Desktop.PreviewKeyDown+=Keys;
             timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(32)};
             timer.Tick+=delegate{Refresh();};
             if(live){timer.Start(); PedalArt.WarmImages();}
@@ -137,26 +139,17 @@ namespace Rudder
         const string Pad="M5,3 Q3,3 2,7 L0,15 Q0,20 4,17 L7,14 H15 L18,17 Q22,20 22,15 L20,7 Q19,3 17,3 Z M4,9 H10 M7,6 V12 M15,10 h0.3 M18,7 h0.3";
         void Header()
         {
-            Box(this,0,0,W,125,"#161A20");
-            Place(this,new Shapes.Path{Data=Geometry.Parse(Logo),Fill=Ink.B(Ink.Hot),Stretch=Stretch.Uniform},30,24,41,28);
-            Text(this,"T-Rudder",81,18,125,26,Ink.Paper,true);
-            Box(this,209,25,60,26,"#2A3039",6);
-            Text(this,"Mk.IV",209,28,60,13,"#D8DFE8",true,true,TextAlignment.Center);
-            Box(this,290,24,1,27,Ink.Grey);
-            Box(this,310,30,16,16,"#1A3030",8);
-            led=Box(this,314,34,8,8,Ink.Muted,4);
-            connection=Text(this,"",334,27,299,14,Ink.Mint,true);
-            Text(this,"Профиль",641,27,84,14,Ink.Soft);
-            profiles=Combo(this,725,18,249,"Профиль отклика для игры");
+            Box(this,0,0,W,65,"#181D25");
+            Text(this,"Профиль",674,22,78,14,Ink.Soft);
+            profiles=Combo(this,751,13,223,"Профиль отклика для игры");
             profiles.SelectionChanged+=delegate
             {
                 if(loading || profiles.SelectedIndex<0) return;
                 cfg.Current=profiles.SelectedIndex; SyncControls(); Changed();
             };
-            add=Click(this,Icon(Cross,16),982,18,40,38,delegate{ProfileDialog(true);},false,false,"Создать копию профиля");
-            edit=Click(this,Icon(Pencil,16),1030,18,40,38,delegate{ProfileDialog(false);},false,false,"Изменить профиль");
-            Box(this,30,73,1040,1,"#282D36");
-            Box(this,0,125,W,1,Ink.Border);
+            add=Click(this,Icon(Cross,16),982,13,40,38,delegate{ProfileDialog(true);},false,false,"Создать копию профиля");
+            edit=Click(this,Icon(Pencil,16),1030,13,40,38,delegate{ProfileDialog(false);},false,false,"Изменить профиль");
+            Box(this,0,65,W,1,Ink.Border);
             string[] labels={"Настройка","Калибровка","Диагностика","Вывод в игру"};
             string[] icons={Tune,Aim,Wave,Pad};
             int[] widths={132,146,152,156};
@@ -164,18 +157,20 @@ namespace Rudder
             for(int i=0;i<4;i++)
             {
                 int n=i;
-                tabs[i]=Click(this,IconText(icons[i],labels[i]),xpos,78,widths[i],44,delegate{Go(n);},false,true);
+                tabs[i]=Click(this,IconText(icons[i],labels[i]),xpos,10,widths[i],44,delegate{Go(n);},false,true);
                 tabs[i].FontSize=15;
                 AutomationProperties.SetName(tabs[i],labels[i]);
                 xpos+=widths[i]+12;
             }
-            highlight=Box(this,30,123,128,3,Ink.Hot,1.5);
+            highlight=Box(this,30,63,128,3,Ink.Hot,1.5);
         }
         void Footer()
         {
-            Box(this,0,733,W,1,Ink.Border);
-            foot=Text(this,"",30,746,612,13,Ink.Soft);
-            saved=Text(this,"",648,746,422,13,Ink.Soft,false,false,TextAlignment.Right);
+            Box(this,0,673,W,1,Ink.Border);
+            foot=Text(this,"",30,686,540,13,Ink.Soft);
+            saved=Text(this,"",571,686,397,13,Ink.Soft,false,false,TextAlignment.Right);
+            Box(this,987,688,1,16,Ink.Grey);
+            Text(this,"v"+ReleasePlan.Current,998,686,72,13,Ink.Muted,false,true,TextAlignment.Right).IsHitTestVisible=false;
         }
         internal void Go(int index)
         {

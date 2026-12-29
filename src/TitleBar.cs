@@ -1,0 +1,103 @@
+using System;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shell;
+using Shapes=System.Windows.Shapes;
+
+namespace Rudder
+{
+    public sealed partial class Dashboard
+    {
+        public const int Caption=64;
+        public readonly Grid Desktop;
+        internal Button minimise, maximise, close;
+        internal Canvas titleActions;
+        const string ExpandIcon="M2,2 H14 V14 H2 Z";
+        const string RestoreIcon="M1,5 H11 V15 H1 Z M5,5 V1 H15 V11 H11";
+        const string CloseIcon="M2,2 L14,14 M2,14 L14,2";
+        internal const double Edge=6;
+
+        // Let the system handle drag, caption double-click, the Alt+Space menu
+        // and edge resizing. The button areas opt back into client hit testing.
+        internal static WindowChrome CreateChrome()
+        {
+            return new WindowChrome {
+                CaptionHeight=Caption-Edge,
+                ResizeBorderThickness=new Thickness(Edge),
+                CornerRadius=new CornerRadius(0),
+                GlassFrameThickness=new Thickness(0),
+                UseAeroCaptionButtons=false
+            };
+        }
+        static UIElement Glyph(string path)
+        {
+            var glyph=Icon(path,14);
+            glyph.StrokeThickness=1.35;
+            return glyph;
+        }
+        static Button FrameAction(Canvas c,string name,string path,int x,Action<Window> command)
+        {
+            Button b=Click(c,Glyph(path),x,12,43,40,delegate{
+                var window=Window.GetWindow(c);
+                if(window!=null)command(window);
+            },false,true,name);
+            b.Foreground=Ink.B("#D4DBE6");
+            b.Cursor=System.Windows.Input.Cursors.Arrow;
+            b.Focusable=false;
+            WindowChrome.SetIsHitTestVisibleInChrome(b,true);
+            return b;
+        }
+        internal void SetWindowState(bool large)
+        {
+            string action=large?"Восстановить":"Развернуть";
+            maximise.ToolTip=action;
+            AutomationProperties.SetName(maximise,action);
+            maximise.Content=Glyph(large?RestoreIcon:ExpandIcon);
+            // Keep the entire client area inside Windows' invisible resize border.
+            Desktop.Margin=large?new Thickness(SystemParameters.WindowResizeBorderThickness.Left+
+                SystemParameters.WindowNonClientFrameThickness.Left):new Thickness(0);
+        }
+        Grid BuildDesktop()
+        {
+            var desktop=new Grid{Resources=Resources,Background=Ink.B(Ink.Back)};
+            desktop.RowDefinitions.Add(new RowDefinition{Height=new GridLength(Caption)});
+            desktop.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
+            var header=new Grid{Background=Ink.B("#13171E")};
+            header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(329)});
+            desktop.Children.Add(header);
+            var brand=new Canvas{ClipToBounds=true,IsHitTestVisible=false};
+            header.Children.Add(brand);
+            Place(brand,new Shapes.Path{Data=Geometry.Parse(Logo),Fill=Ink.B(Ink.Hot),Stretch=Stretch.Uniform},29,19,37,26);
+            Text(brand,"T-Rudder",76,14,118,24,Ink.Paper,true);
+            Box(brand,193,20,58,24,"#292F39",6);
+            Text(brand,"Mk.IV",193,22,58,13,"#D8DFE8",true,true,TextAlignment.Center);
+            Box(brand,272,20,1,24,Ink.Grey);
+            Box(brand,293,24,16,16,"#1C3031",8);
+            led=Box(brand,297,28,8,8,Ink.Muted,4);
+            connection=Text(brand,"",316,21,184,14,Ink.Mint,true);
+            var group=titleActions=new Canvas{Height=Caption};
+            Grid.SetColumn(group,1);header.Children.Add(group);
+            updateButton=Click(group,IconText(RefreshIcon,"Обновления"),0,13,154,38,ShowUpdates,false,true,"Обновления");
+            WindowChrome.SetIsHitTestVisibleInChrome(updateButton,true);
+            Box(group,168,21,1,22,Ink.Grey);
+            minimise=FrameAction(group,"Свернуть","M1,7 H15",181,SystemCommands.MinimizeWindow);
+            maximise=FrameAction(group,"Развернуть",ExpandIcon,227,delegate(Window w){
+                if(w.WindowState==WindowState.Maximized) SystemCommands.RestoreWindow(w);
+                else SystemCommands.MaximizeWindow(w);
+            });
+            close=FrameAction(group,"Закрыть",CloseIcon,273,SystemCommands.CloseWindow);
+            close.Tag="CloseWindow";
+            var separator=new Border{VerticalAlignment=VerticalAlignment.Bottom,Height=1,Background=Ink.B("#2A303A"),IsHitTestVisible=false};
+            Grid.SetColumnSpan(separator,2);header.Children.Add(separator);
+
+            // Fixed-size window controls stay at the right edge, even if a wide
+            // screen leaves unused space beside the scaled instrument panel.
+            var body=new Viewbox {Child=this, Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Top};
+            Grid.SetRow(body,1);desktop.Children.Add(body);
+            return desktop;
+        }
+    }
+}

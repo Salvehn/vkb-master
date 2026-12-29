@@ -68,7 +68,7 @@ namespace Rudder
         {
             if(shade!=null && shade.Visibility==Visibility.Visible)return;
             bool free=wizard==null;
-            updateButton.IsEnabled=versionButton.IsEnabled=free;
+            updateButton.IsEnabled=free;
             profiles.IsEnabled=edit.IsEnabled=add.IsEnabled=free;
             source.IsEnabled=free && reading.Frame.Connected;
             for(int i=0;i<4;i++) tabs[i].IsEnabled=free || i==1;

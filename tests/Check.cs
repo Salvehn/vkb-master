@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
+using System.Windows.Shell;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Globalization;
@@ -17,10 +19,10 @@ namespace Rudder
         static void Render(Dashboard c,string id)
         {
             double k=id=="home"?1.25:1;
-            var size=new Size(c.Width,c.Height);
-            c.Measure(size);c.Arrange(new Rect(size)); c.UpdateLayout();
-            var img=new RenderTargetBitmap((int)(k*c.Width),(int)(k*c.Height),96*k,96*k,PixelFormats.Pbgra32);
-            img.Render(c);
+            var size=new Size(c.Width,c.Height+Dashboard.Caption);
+            c.Desktop.Measure(size);c.Desktop.Arrange(new Rect(size));c.Desktop.UpdateLayout();
+            var img=new RenderTargetBitmap((int)(k*size.Width),(int)(k*size.Height),96*k,96*k,PixelFormats.Pbgra32);
+            img.Render(c.Desktop);
             var enc=new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(img));
             using(var buf=new MemoryStream())
@@ -31,6 +33,37 @@ namespace Rudder
                 string name=Path.GetFullPath(id+"-"+Guid.NewGuid().ToString("N")+"-"+code+".png");
                 File.WriteAllBytes(name,bytes); Console.WriteLine("IMAGE "+name);
             }
+        }
+        static void CheckCaption(Dashboard dash)
+        {
+            var chrome=Dashboard.CreateChrome();
+            Assert(chrome.CaptionHeight+chrome.ResizeBorderThickness.Top==Dashboard.Caption,"caption boundary");
+            var actions=dash.titleActions.Children.OfType<Button>().ToArray();
+            Assert(actions.Length==4 && actions.All(WindowChrome.GetIsHitTestVisibleInChrome),"caption hit testing");
+            var updates=actions.Single(b=>AutomationProperties.GetName(b)=="Обновления");
+            var version=dash.Children.OfType<TextBlock>().Single(t=>t.Text=="v"+ReleasePlan.Current);
+            Assert(!version.IsHitTestVisible,"passive version");
+            foreach(var size in new[]{new Size(830,600),new Size(1920,1080),new Size(1100,784)})
+            {
+                bool expanded=size.Width>1100;
+                dash.SetWindowState(expanded);
+                Assert(AutomationProperties.GetName(dash.maximise)==(expanded?"Восстановить":"Развернуть"),"maximize label");
+                var grid=dash.Desktop;
+                grid.Measure(size);grid.Arrange(new Rect(size));grid.UpdateLayout();
+                double last=0;
+                foreach(var b in actions)
+                {
+                    var p=b.TranslatePoint(new Point(),grid);
+                    Assert(p.X>last && p.Y>=Dashboard.Edge && p.Y+b.ActualHeight<=Dashboard.Caption,"title button bounds");
+                    last=p.X+b.ActualWidth;
+                }
+                Assert(Math.Abs(grid.ActualWidth-last-13)<1,"caption right inset");
+            }
+            updates.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!updates.IsEnabled && dash.shade.Visibility==Visibility.Visible && dash.close.IsEnabled,"caption modal state");
+            dash.Dismiss();
+            Assert(updates.IsEnabled,"updates re-enabled");
+            Console.WriteLine("PASS title controls, modal state and passive version at three window sizes");
         }
         static void Fake(Dashboard board,int count,int value)
         {
@@ -76,6 +109,8 @@ namespace Rudder
                     if(f.Connected){dash.engine.Process(f,0,500); dash.Refresh();}
                     else Fake(dash,1,1024);
                     Render(dash,"home");
+                    CheckCaption(dash);
+                    StepTests.Verify(dash);
                     dash.ShowUpdates();Render(dash,"updates");dash.Dismiss();
                     dash.Go(1);dash.Refresh();Render(dash,"calibration");
                     dash.ShowUpdates();dash.Refresh();

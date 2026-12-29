@@ -9,12 +9,27 @@
     <Setter Property="Template">
       <Setter.Value><ControlTemplate TargetType="Button">
         <Grid>
-          <Border CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
+          <Border x:Name="fill" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
           <Border x:Name="tint" Background="#16FFFFFF" Opacity="0" CornerRadius="7"/>
           <Border x:Name="ring" CornerRadius="7"/>
           <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
         </Grid>
         <ControlTemplate.Triggers>
+          <Trigger Property="Tag" Value="StepLeft">
+            <Setter TargetName="fill" Property="BorderThickness" Value="0"/>
+            <Setter TargetName="fill" Property="CornerRadius" Value="5,0,0,5"/>
+            <Setter TargetName="tint" Property="CornerRadius" Value="5,0,0,5"/>
+            <Setter TargetName="ring" Property="CornerRadius" Value="5,0,0,5"/>
+          </Trigger>
+          <Trigger Property="Tag" Value="StepRight">
+            <Setter TargetName="fill" Property="BorderThickness" Value="0"/>
+            <Setter TargetName="fill" Property="CornerRadius" Value="0,5,5,0"/>
+            <Setter TargetName="tint" Property="CornerRadius" Value="0,5,5,0"/>
+            <Setter TargetName="ring" Property="CornerRadius" Value="0,5,5,0"/>
+          </Trigger>
+          <Trigger Property="Tag" Value="CloseWindow">
+            <Setter TargetName="tint" Property="Background" Value="#C83C4B"/>
+          </Trigger>
           <Trigger Property="IsMouseOver" Value="True">
             <Setter TargetName="tint" Property="Opacity" Value="1"/>
             <Trigger.EnterActions><BeginStoryboard><Storyboard>
@@ -26,6 +41,13 @@
           </Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ring" Property="BorderBrush" Value="#FF934E"/><Setter TargetName="ring" Property="BorderThickness" Value="1"/></Trigger>
           <Trigger Property="IsPressed" Value="True"><Setter TargetName="tint" Property="Background" Value="#25000000"/></Trigger>
+          <MultiTrigger>
+            <MultiTrigger.Conditions>
+              <Condition Property="Tag" Value="CloseWindow"/>
+              <Condition Property="IsPressed" Value="True"/>
+            </MultiTrigger.Conditions>
+            <Setter TargetName="tint" Property="Background" Value="#992938"/>
+          </MultiTrigger>
           <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".42"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value>

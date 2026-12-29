@@ -14,7 +14,7 @@ namespace Rudder
     public sealed partial class Dashboard
     {
         const string RefreshIcon="M18,8 A8,8 0 0 0 4,5 L2,8 M2,2 V8 H8 M2,12 A8,8 0 0 0 16,15 L18,12 M18,18 V12 H12";
-        Button updateButton,updateAction,versionButton;
+        Button updateButton,updateAction;
         TextBlock updateName,updateDetails,transfer;
         Border updateBar;
         Canvas updateCard;
@@ -37,11 +37,6 @@ namespace Rudder
         {
             backgroundChecks=live;
             nextCheck=DateTime.UtcNow.AddSeconds(15);
-            updateButton=Click(this,IconText(RefreshIcon,"Обновления"),798,80,152,38,ShowUpdates,false,true,"Проверить обновления T-Rudder Control");
-            Box(this,961,88,1,23,Ink.Grey);
-            var ver=versionButton=Click(this,"v"+ReleasePlan.Current,971,80,99,38,ShowUpdates,false,true,"О программе и обновления");
-            ver.FontFamily=new FontFamily("Cascadia Mono, Consolas");
-            ver.FontSize=13;
         }
         void TickUpdates()
         {
