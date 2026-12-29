@@ -54,7 +54,7 @@ namespace Rudder
             if(wizard!=null){Notice("Завершите или отмените калибровку");return;}
             var c=Dialog("Обновления",376);
             updateCard=c;
-            Text(c,"T-Rudder Control   ·   "+ReleasePlan.Current+"   ·   "+(installed?"Установленная версия":"Переносимая версия"),28,63,455,14,Ink.Soft);
+            Text(c,"VKB Master   ·   "+ReleasePlan.Current+"   ·   "+(installed?"Установленная версия":"Переносимая версия"),28,63,455,14,Ink.Soft);
             Box(c,28,101,452,1,Ink.Grey);
             updateName=Text(c,"",28,120,454,18,Ink.Paper,true);
             updateDetails=Text(c,"",28,157,454,14,Ink.Soft,false,false,TextAlignment.Left,68);

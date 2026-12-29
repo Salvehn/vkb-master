@@ -40,7 +40,7 @@ namespace Rudder
             var chrome=Dashboard.CreateChrome();
             Assert(chrome.CaptionHeight+chrome.ResizeBorderThickness.Top==Dashboard.Caption,"caption boundary");
             var actions=dash.titleActions.Children.OfType<Button>().ToArray();
-            Assert(actions.Length==4 && actions.All(WindowChrome.GetIsHitTestVisibleInChrome),"caption hit testing");
+            Assert(actions.Length==5 && actions.All(WindowChrome.GetIsHitTestVisibleInChrome),"caption hit testing");
             var updates=actions.Single(b=>AutomationProperties.GetName(b)=="Обновления");
             var version=dash.Children.OfType<Canvas>().SelectMany(c=>c.Children.OfType<Border>()).Select(b=>b.Child).OfType<TextBlock>()
                 .Single(t=>t.Text=="v"+ReleasePlan.Current);
@@ -92,6 +92,11 @@ namespace Rudder
             Thread.CurrentThread.CurrentUICulture=Thread.CurrentThread.CurrentCulture;
             RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
             UpdateTests.Run();
+            DeviceTests.Verify();
+            AxisMotionTests.Verify();
+            MultiInputTests.Verify();
+            LeverTests.Verify();
+            DeviceUiTests.Verify();
             Test.RunHttp();
             var path=Path.GetFullPath("test-"+Guid.NewGuid().ToString("N")+"/profiles.json");
             var suite=typeof(Check).Assembly.GetType("Rudder.SignalTests");
@@ -108,7 +113,23 @@ namespace Rudder
                     var f=input.Latest;
                     Console.WriteLine("USB: "+f.DeviceName+" "+f.Connected+" "+f.Sequence+" reports, "+f.Hertz+" Hz");
                     foreach(var a in f.Axes) Console.WriteLine(a.Name+" "+a.Value+" ["+a.Minimum+" .. "+a.Maximum+"]");
-                    if(f.Connected){dash.engine.Process(f,0,500); dash.Refresh();}
+                    if(f.Connected && f.Device!=null && f.Device.Product==0x011F && f.Device.Dedicated &&
+                       f.Axes.Any(a=>a.Id=="Rx" && a.Minimum==0 && a.Maximum==2047)) {
+                        dash.engine.Process(f,0,500);dash.Refresh();
+                        dash.engine.Process(f,500,500);dash.Refresh();
+                        Assert(dash.reading.Axis!=null && dash.reading.Axis.Id=="Rx","real Rx binding");
+                        input.SelectDevice(f.DeviceKey);
+                        Assert(SpinWait.SpinUntil(()=>input.Latest.Connected && input.Latest.DeviceKey==f.DeviceKey &&
+                            input.Latest.Sequence>f.Sequence,3000),"real pedal pin and reopen");
+                        input.SelectDevice("unavailable-test-path");
+                        Thread.Sleep(150);
+                        Assert(!input.Latest.Connected && input.Latest.Axes.Length==0,"missing pin stays offline");
+                        input.SelectDevice("");
+                        Assert(SpinWait.SpinUntil(()=>input.Latest.Connected && input.Latest.DeviceKey==f.DeviceKey,3000),
+                            "real pedal auto-select after cancellation");
+                        Console.WriteLine("PASS physical VKB pin, cancellation, missing device and USB rescan");
+                        dash.Refresh();dash.Refresh();
+                    }
                     else Fake(dash,1,1024);
                     Render(dash,"home");
                     IconTests.Verify(dash);
@@ -128,10 +149,11 @@ namespace Rudder
                     Press(edit,"Сохранить");
                     dash.ShowUpdates();Render(dash,"updates");dash.Dismiss();
                     dash.Go(1);dash.Refresh();Render(dash,"calibration");
+                    IconTests.Verify(dash,12);
                     dash.ShowUpdates();dash.Refresh();
                     Assert(!dash.profiles.IsEnabled && !dash.source.IsEnabled,"modal focus lock");dash.Dismiss();
                     dash.Go(3);dash.Refresh();Render(dash,"game");
-                    IconTests.Verify(dash,11);
+                    IconTests.Verify(dash,12);
                     dash.Confirm("Сбросить отклик?","Для профиля «Основной» будут восстановлены исходные параметры. Калибровка сохранится.","Сбросить",delegate{});
                     Render(dash,"confirmation",1,1320,784);dash.Dismiss();
                 }

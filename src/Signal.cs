@@ -40,7 +40,8 @@ namespace Rudder
         readonly Thread worker;
         volatile bool exiting;
         volatile Reading last;
-        string axisName;
+        string axisName,boundDevice,preferredDevice;
+        bool stick;
         Limits custom;
         Profile profile;
         double sent=Double.NaN;
@@ -54,7 +55,7 @@ namespace Rudder
             Configure(settings);
             last=new Reading(hid.Latest,null,null,0,0);
             if(!start) return;
-            worker=new Thread(Run){Name="T-Rudder signal",IsBackground=true};
+            worker=new Thread(Run){Name="VKB signal",IsBackground=true};
             hid.FrameReady=Wake;
             worker.Start(); hid.Start();
         }
@@ -63,9 +64,20 @@ namespace Rudder
         {
             lock(gate)
             {
-                if(axisName!=settings.Axis) { output.Stop(); filter.State=0; }
+                if(axisName!=settings.Axis || boundDevice!=settings.BoundDevice || preferredDevice!=settings.PreferredDevice || stick!=settings.Stick)
+                {
+                    if(output.Active)output.Stop();
+                    filter.State=0;
+                    sent=Double.NaN;
+                    bool switching=preferredDevice!=settings.PreferredDevice;
+                    if(switching)hid.SelectDevice(settings.PreferredDevice);
+                    boundDevice=settings.BoundDevice;
+                    stick=settings.Stick;
+                    preferredDevice=settings.PreferredDevice;
+                    if(last!=null)last=new Reading(switching?hid.Latest:last.Frame,null,null,0,0);
+                }
                 axisName=settings.Axis;
-                profile=settings.Selected.Copy();
+                profile=settings.Response.Snapshot();
                 settings.Cal.TryGetValue(axisName,out custom);
             }
             Wake();
@@ -74,7 +86,8 @@ namespace Rudder
         {
             lock(gate)
             {
-                if(last.Axis==null || !hid.Latest.Connected) return false;
+                var actual=hid.Latest;
+                if(last.Axis==null || !actual.Connected || actual.DeviceKey!=boundDevice || last.Frame.DeviceKey!=boundDevice) return false;
                 sent=Double.NaN;
                 bool success=output.Start(id,axis);
                 Wake(); return success;
@@ -98,7 +111,11 @@ namespace Rudder
             lock(gate)
             {
                 AxisSample axis=null;
-                if (f.Connected) foreach(AxisSample a in f.Axes) if(a.Id==axisName) {axis=a;break;}
+                // Publish a new device to the UI first. Do not send even a single
+                // report using a different controller's calibration or routing.
+                bool matches=f.Device==null || (f.DeviceKey==boundDevice &&
+                    (preferredDevice==""?f.Device.Dedicated:f.DeviceKey==preferredDevice));
+                if (f.Connected && matches) foreach(AxisSample a in f.Axes) if(a.Id==axisName) {axis=a;break;}
                 if(axis==null)
                 {
                     if(output.Active) output.Stop();

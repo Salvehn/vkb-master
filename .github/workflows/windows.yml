@@ -44,13 +44,13 @@ jobs:
           $files=(Get-ChildItem -LiteralPath 'dist' -File).FullName
           $notes="docs/releases/$env:APP_VERSION.md"
           if (Test-Path -LiteralPath $notes) {
-            gh release create $env:GITHUB_REF_NAME @files --verify-tag --title "T-Rudder Control $env:APP_VERSION" --notes-file $notes
+            gh release create $env:GITHUB_REF_NAME @files --verify-tag --title "VKB Master $env:APP_VERSION" --notes-file $notes
           } else {
-            gh release create $env:GITHUB_REF_NAME @files --verify-tag --title "T-Rudder Control $env:APP_VERSION" --generate-notes
+            gh release create $env:GITHUB_REF_NAME @files --verify-tag --title "VKB Master $env:APP_VERSION" --generate-notes
           }
           if ($LASTEXITCODE) {throw 'Publish failed'}
       - uses: actions/upload-artifact@v4
         with:
-          name: T-Rudder-Control-Windows-x64
+          name: VKB-Master-Windows-x64
           path: dist/
           retention-days: 10

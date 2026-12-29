@@ -13,13 +13,30 @@ namespace Rudder
         public string Name = "Основной";
         public double Dead = 2, Edge = 1, Expo = 25, Smooth = 0;
         public bool Inverted;
-        public Profile Copy() { return (Profile)MemberwiseClone(); }
+        public Dictionary<string,Profile> StickAxes;
+        public Profile Copy()
+        {
+            var copy=Snapshot();
+            if(StickAxes!=null)copy.StickAxes=StickAxes.ToDictionary(p=>p.Key,p=>p.Value.Snapshot());
+            return copy;
+        }
+        internal Profile Snapshot()
+        {
+            var p=(Profile)MemberwiseClone();
+            p.StickAxes=null;
+            return p;
+        }
         public void Validate()
         {
             Dead = Bound(Dead, 0, 25);
             Edge = Bound(Edge, 0, 25);
             Expo = Bound(Expo, -75, 100);
             Smooth = Bound(Smooth, 0, 150);
+            if(StickAxes!=null)
+            {
+                StickAxes=StickAxes.Where(pair=>pair.Value!=null).ToDictionary(pair=>pair.Key,pair=>pair.Value);
+                foreach(var axis in StickAxes.Values){axis.StickAxes=null;axis.Validate();}
+            }
         }
         public static double Bound(double v, double min, double max)
         {
@@ -61,6 +78,12 @@ namespace Rudder
         }
     }
 
+    public sealed class InputSettings
+    {
+        public string Axis;
+        public Dictionary<string,Limits> Cal;
+    }
+
     public sealed class Config
     {
         public List<Profile> Profiles = new List<Profile> {
@@ -70,7 +93,71 @@ namespace Rudder
         public string Axis = "Rx", OutAxis = "Rz";
         public int OutId = 1;
         public Dictionary<string,Limits> Cal = new Dictionary<string,Limits>();
+        // The current axis and calibration retain the 1.x JSON shape. When
+        // moving between controllers only their input settings are swapped.
+        public string PreferredDevice="", BoundDevice="";
+        public bool Stick;
+        public Dictionary<string,bool> LeverAxes=new Dictionary<string,bool>();
+        [ScriptIgnore] public bool Lever {
+            get{bool value;return Stick && LeverAxes.TryGetValue(BoundDevice+"/"+Axis,out value) && value;}
+            set{if(Stick && Axis!="")LeverAxes[BoundDevice+"/"+Axis]=value;}
+        }
+        public Dictionary<string,InputSettings> OtherInputs=new Dictionary<string,InputSettings>();
+        const string Legacy="legacy-011F";
+        static string Slot(string key,bool stick) {return stick?"stick-"+key:key;}
+        InputSettings FindInput(PedalDevice device,bool stick)
+        {
+            if(Stick==stick && (BoundDevice==device.Key || (BoundDevice=="" && device.Product==0x011F)))
+                return new InputSettings{Axis=Axis,Cal=Cal};
+            InputSettings saved;
+            if(OtherInputs.TryGetValue(Slot(device.Key,stick),out saved))return saved;
+            if(!stick && device.Product==0x011F && OtherInputs.TryGetValue(Legacy,out saved))return saved;
+            return null;
+        }
+        internal string AxisFor(PedalDevice device,bool stick=false)
+        {
+            var input=FindInput(device,stick);
+            if(input!=null && device.Axes.Contains(input.Axis))return input.Axis;
+            if(stick)return device.Axes.Contains("X")?"X":device.Axes.FirstOrDefault()??"";
+            return device.SuggestedAxis;
+        }
+        internal bool Bind(PedalDevice device,bool stick=false)
+        {
+            if(device==null || (PreferredDevice=="" ? (stick || !device.Dedicated) : PreferredDevice!=device.Key))return false;
+            string axis=AxisFor(device,stick);
+            if(BoundDevice==device.Key && Stick==stick && Axis==axis)return false;
+            if(BoundDevice!=device.Key || Stick!=stick)
+            {
+                var next=FindInput(device,stick);
+                if(BoundDevice!="") OtherInputs[Slot(BoundDevice,Stick)]=new InputSettings{Axis=Axis,Cal=Cal};
+                else if(stick || device.Product!=0x011F) OtherInputs[Legacy]=new InputSettings{Axis=Axis,Cal=Cal};
+                if(!OtherInputs.Remove(Slot(device.Key,stick)) && !stick && device.Product==0x011F)OtherInputs.Remove(Legacy);
+                Cal=next!=null && next.Cal!=null?next.Cal:new Dictionary<string,Limits>();
+                BoundDevice=device.Key;
+                Stick=stick;
+            }
+            Axis=axis;
+            return true;
+        }
         [ScriptIgnore] public Profile Selected { get { return Profiles[Current]; } }
+        [ScriptIgnore] public Profile Response
+        {
+            get
+            {
+                if(!Stick)return Selected;
+                if(Selected.StickAxes==null)Selected.StickAxes=new Dictionary<string,Profile>();
+                string key=BoundDevice+"/"+Axis;
+                Profile tuning;
+                if(!Selected.StickAxes.TryGetValue(key,out tuning))
+                    Selected.StickAxes[key]=tuning=new Profile{Dead=0,Edge=0,Expo=0};
+                return tuning;
+            }
+        }
+        public void ResetResponse()
+        {
+            if(Stick){if(Selected.StickAxes!=null)Selected.StickAxes.Remove(BoundDevice+"/"+Axis);}
+            else Profiles[Current]=new Profile{Name=Selected.Name,StickAxes=Selected.StickAxes};
+        }
         public void Validate()
         {
             if (Profiles == null) throw new InvalidDataException();
@@ -80,7 +167,11 @@ namespace Rudder
             foreach (Profile p in Profiles) p.Validate();
             if (Current<0 || Current>=Profiles.Count) Current=0;
             if (Cal==null) Cal=new Dictionary<string,Limits>();
-            if (String.IsNullOrEmpty(Axis)) Axis="Rx";
+            PreferredDevice=PreferredDevice??"";
+            BoundDevice=BoundDevice??"";
+            if(OtherInputs==null)OtherInputs=new Dictionary<string,InputSettings>();
+            if(LeverAxes==null)LeverAxes=new Dictionary<string,bool>();
+            if (String.IsNullOrEmpty(Axis)) Axis=BoundDevice==""?"Rx":"";
             if (!new[]{"X","Y","Z","Rx","Ry","Rz"}.Contains(OutAxis)) OutAxis="Rz";
             if (OutId<1 || OutId>16) OutId=1;
         }
@@ -122,15 +213,17 @@ namespace Rudder
         public string CurveCsv(AxisSample a)
         {
             var c=GetLimits(a);
-            var p=Selected;
+            var p=Response;
             var text=new StringBuilder("Вход HID (%);Код HID;После калибровки (%);Выход без сглаживания (%)\r\n");
             var points = new SortedSet<int> { c.Left, c.Mid, c.Right };
-            for(int i=0;i<=100;i++) points.Add((int)Math.Round(a.Minimum+(a.Maximum-a.Minimum)*i/100.0));
+            for(int i=0;i<=100;i++) points.Add((int)Math.Round(a.Minimum+((double)a.Maximum-a.Minimum)*i/100.0));
+            bool lever=Lever;
+            Func<double,double> percent=x=>lever?(1+x)*50:x*100;
             foreach(int n in points)
             {
                 double x = c.Normalize(n);
                 text.AppendFormat(CultureInfo.GetCultureInfo("ru-RU"),"{0:F2};{1};{2:F2};{3:F2}\r\n",
-                    100*Limits.Defaults(a).Normalize(n),n,100*x,100*p.Response(x));
+                    percent(Limits.Defaults(a).Normalize(n)),n,percent(x),percent(p.Response(x)));
             }
             return text.ToString();
         }
@@ -146,8 +239,10 @@ namespace Rudder
         readonly string axis;
         readonly List<int> readings = new List<int>();
         long since, lastTime, sequence=-1;
-        public Wizard(AxisSample a)
+        public readonly bool Lever;
+        public Wizard(AxisSample a,bool lever=false)
         {
+            Lever=lever;
             Result=new Limits{Low=a.Minimum,High=a.Maximum};
             axis=a.Id;
             span=(double)a.Maximum-a.Minimum;
@@ -166,20 +261,42 @@ namespace Rudder
             if (ms-lastTime>300 || ms<lastTime) Clear();
             lastTime=ms;
             Hint="";
-            if (Step==0 && Math.Abs((n-Result.Low)/span-.5)>.33) Hint="Центр слишком близко к краю. Проверьте ось.";
-            if (Step==1 && Math.Abs((double)n-Result.Mid)<span*.15) Hint="Нажмите левую педаль до упора.";
-            if (Step==2 && (n-Result.Mid)*Math.Sign(Result.Left-Result.Mid)>-span*.15)
-                Hint="Нажмите правую педаль в обратную сторону.";
-            if (Step==3 && Math.Abs(n-(double)Result.Mid)>span*.025) Hint="Отпустите обе педали.";
+            if(Lever)
+            {
+                double pct=(n-(double)Result.Low)/span;
+                if(pct>.35 && pct<.65)Hint="Переместите рычаг до упора.";
+                else if(Step==1 && (Math.Abs(n-(double)Result.Left)<.4*span ||
+                    (pct>.5)==(Result.Left>(Result.Low+span/2))))Hint="Переместите рычаг к противоположному упору.";
+            }
+            else
+            {
+                if (Step==0 && Math.Abs((n-(double)Result.Low)/span-.5)>.33) Hint="Центр слишком близко к краю. Проверьте ось.";
+                if (Step==1 && Math.Abs((double)n-Result.Mid)<span*.15) Hint="Доведите ось до первого упора.";
+                if (Step==2 && (n-(double)Result.Mid)*Math.Sign(Result.Left-(double)Result.Mid)>-span*.15)
+                    Hint="Доведите ось до противоположного упора.";
+                if (Step==3 && Math.Abs(n-(double)Result.Mid)>span*.025) Hint="Верните ось в центр.";
+            }
             if (Hint.Length>0) { Clear(); return; }
             double tolerance=Math.Max(2,span*(Step==0 || Step==3 ? .004 : .008));
             if (readings.Count>0 && (n<readings.Max()-tolerance || n>readings.Min()+tolerance)) Clear();
             if (readings.Count==0) since=ms;
             readings.Add(n);
-            Progress=Math.Min(1,(ms-since)/(Step==0?1000.0:700.0));
+            Progress=Math.Min(1,(ms-since)/(Step==0 && !Lever?1000.0:700.0));
             if (Progress<1 || readings.Count<4) return;
             readings.Sort();
             int value=readings[readings.Count/2];
+            if(Lever)
+            {
+                if(Step==0){Result.Left=value;Step=1;}
+                else
+                {
+                    Result.Right=value;
+                    Result.Mid=(int)Math.Ceiling((Result.Left+(double)value)/2);
+                    Result.Date=DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+                    Step=4;
+                }
+                Clear();return;
+            }
             if (Step==0) Result.Mid=value;
             if (Step==1) Result.Left=value;
             if (Step==2) Result.Right=value;

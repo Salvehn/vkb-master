@@ -9,11 +9,11 @@ using System.Windows.Media;
 using System.Windows.Interop;
 using System.Windows.Shell;
 using System.Reflection;
-[assembly:AssemblyTitle("T-Rudder Control")]
-[assembly:AssemblyProduct("T-Rudder Control")]
-[assembly:AssemblyDescription("Настройка педалей VKB T-Rudder Mk.IV")]
-[assembly:AssemblyVersion("1.1.2.0")]
-[assembly:AssemblyInformationalVersion("1.1.2")]
+[assembly:AssemblyTitle("VKB Master")]
+[assembly:AssemblyProduct("VKB Master")]
+[assembly:AssemblyDescription("Независимая панель управления контроллерами VKB")]
+[assembly:AssemblyVersion("1.2.0.0")]
+[assembly:AssemblyInformationalVersion("1.2.0")]
 
 namespace Rudder
 {
@@ -29,7 +29,7 @@ namespace Rudder
             bool first;
             using(var owner=new Mutex(true,@"Local\TRudder.Control.231D.011F",out first))
             {
-                if(!first){ MessageBox.Show("T-Rudder Control уже запущен. Переключитесь на его окно.","T-Rudder Control");return; }
+                if(!first){ MessageBox.Show("VKB Master уже запущен. Переключитесь на его окно.","VKB Master");return; }
                 var app=new Application();
                 string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TRudderControl","profiles.json");
                 using(var root=new Dashboard(path,true))
@@ -37,7 +37,7 @@ namespace Rudder
                     var screen=SystemParameters.WorkArea;
                     double k=Math.Min(1,Math.Min((screen.Width-28)/Dashboard.W,(screen.Height-Dashboard.Caption-28)/Dashboard.H));
                     var window=new Window{
-                        Title="T-Rudder Control   ·   VKB Mk.IV", Background=Ink.B(Ink.Back),Width=Dashboard.W*k,Height=Dashboard.H*k+Dashboard.Caption,
+                        Title="VKB Master", Background=Ink.B(Ink.Back),Width=Dashboard.W*k,Height=Dashboard.H*k+Dashboard.Caption,
                         WindowStartupLocation=WindowStartupLocation.CenterScreen,MinWidth=Math.Min(830,screen.Width-12),
                         MinHeight=Math.Min(600,screen.Height-16),
                         Content=root.Desktop, ResizeMode=ResizeMode.CanResize

@@ -51,6 +51,8 @@ namespace Rudder
     sealed class Meter : FrameworkElement
     {
         bool online;
+        bool lever;
+        public bool Lever { get{return lever;} set{if(value!=lever){lever=value;InvalidateVisual();}} }
         double input,output;
         public void Update(bool on,double x,double y)
         {
@@ -72,8 +74,9 @@ namespace Rudder
             dc.DrawRoundedRectangle(Ink.B("#3B424B"),null,new Rect(l-2,28,w+4,7),3,3);
             if(online)
             {
-                if(Math.Abs(pos-c)>.05)
-                    dc.DrawRoundedRectangle(Ink.B(Ink.Hot),null,new Rect(Math.Min(c,pos),28,Math.Abs(c-pos),7),2,2);
+                double origin=lever?l:c;
+                if(Math.Abs(pos-origin)>.05)
+                    dc.DrawRoundedRectangle(Ink.B(Ink.Hot),null,new Rect(Math.Min(origin,pos),28,Math.Abs(origin-pos),7),2,2);
                 dc.DrawLine(Ink.Line(Ink.Hot,4),new Point(pos,11),new Point(pos,38));
                 var triangle=Geometry.Parse("M-6,0 L6,0 0,7 Z");
                 dc.PushTransform(new TranslateTransform(pos,4));
@@ -81,7 +84,7 @@ namespace Rudder
                 dc.Pop();
                 dc.DrawEllipse(Ink.B("#E5EBF2"),Ink.Line(Ink.Black,1.3),new Point(c+input*w/2,31.5),4,4);
             }
-            string[] labels={"−100","−50","0","+50","+100"};
+            string[] labels=lever?new[]{"0","25","50","75","100"}:new[]{"−100","−50","0","+50","+100"};
             for(int i=0;i<5;i++) Ink.Text(dc,labels[i],l+w*i/4,54,Ink.Soft,13);
         }
     }
@@ -90,6 +93,8 @@ namespace Rudder
     {
         public Profile Shape;
         public bool Timeline;
+        bool lever;
+        public bool Lever { get{return lever;} set{if(value!=lever){lever=value;InvalidateVisual();}} }
         bool online;
         double x,y;
         struct Sample { public double Ms, X, Y; }
@@ -123,8 +128,8 @@ namespace Rudder
                 dc.DrawLine(i==4?strong:grid,new Point(l,yy),new Point(l+w,yy));
                 if(i%2==0)
                 {
-                    Ink.Text(dc,(100-25*i).ToString().Replace("-","−"),l-10,yy,Ink.Soft,12,1);
-                    string s=Timeline ? (i==8?"сейчас":("−"+(8-i)+" с")) : (25*i-100).ToString().Replace("-","−");
+                    Ink.Text(dc,(100-(lever?25*i/2:25*i)).ToString().Replace("-","−"),l-10,yy,Ink.Soft,12,1);
+                    string s=Timeline ? (i==8?"сейчас":("−"+(8-i)+" с")) : (lever?25*i/2:25*i-100).ToString().Replace("-","−");
                     Ink.Text(dc,s,xx,t+h+17,Ink.Soft,12);
                 }
             }
@@ -137,7 +142,7 @@ namespace Rudder
                     {
                         double cx=l+w/2,cy=t+h/2;
                         dc.DrawRoundedRectangle(Ink.B(Ink.Card),Ink.Line(Ink.Grey),new Rect(cx-109,cy-19,218,38),7,7);
-                        Ink.Text(dc,"Нет сигнала с педалей",cx,cy,Ink.Soft,14);
+                        Ink.Text(dc,"Нет сигнала с оси",cx,cy,Ink.Soft,14);
                     }
                     return;
                 }

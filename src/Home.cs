@@ -12,7 +12,12 @@ namespace Rudder
     {
         Meter meter;
         PedalArt art;
-        TextBlock percent, raw, processed, titleAxis;
+        StickArt stickArt;
+        TextBlock percent, raw, processed, titleAxis,axisHeading;
+        Button calibrateHome;
+        internal ComboBox homeAxis;
+        string homeAxesKey;
+        Canvas curveCard,settingsCard;
         internal Plot curve;
         internal Slider[] controls=new Slider[4];
         internal readonly TextBlock[] values=new TextBlock[4];
@@ -21,6 +26,10 @@ namespace Rudder
         {
             return (Math.Abs(x)<.0005 ? "0,0" : (x*100).ToString("+0.0;−0.0;0.0"))+" %";
         }
+        static string PositionPct(double x,bool lever)
+        {
+            return lever?((x+1)*50).ToString("0.0")+" %":Pct(x);
+        }
         void Home()
         {
             var c=pages[0];
@@ -28,9 +37,12 @@ namespace Rudder
             var artBack=Box(top,1,1,383,192,Ink.Clear,13);
             artBack.Background=new RadialGradientBrush(Color.FromRgb(53,63,76),Color.FromRgb(27,32,40)){RadiusX=.52,RadiusY=.68};
             art=Place(top,new PedalArt(),15,2,352,190);
+            stickArt=Place(top,new StickArt{Animate=animate},15,2,352,190);
             Box(top,382,22,1,150,Ink.Grey);
-            Row(top,"Ход педалей",414,14,136,42,20,Ink.Paper,true);
-            titleAxis=Inside(Box(top,556,22,50,26,"#2B3440",6),"Rx",13,"#D7DFE9",true,true);
+            axisHeading=Row(top,"Ход педалей",414,14,140,42,20,Ink.Paper,true);
+            titleAxis=Inside(Box(top,556,22,74,26,"#2B3440",6),"Rx",13,"#D7DFE9",true,true);
+            homeAxis=Combo(top,556,16,142,"Входная ось контроллера");
+            homeAxis.SelectionChanged+=delegate{if(!loading)ChooseAxis(homeAxis.SelectedItem as string);};
             percent=Row(top,"—",746,10,260,50,32,Ink.Hot,true,true,TextAlignment.Right);
             meter=Place(top,new Meter(),400,63,620,66);
             Box(top,414,155,8,8,"#E5EBF2",4);
@@ -39,9 +51,9 @@ namespace Rudder
             Box(top,596,155,8,8,Ink.Hot,4);
             Row(top,"Выход",614,138,58,42,14,Ink.Soft);
             processed=Row(top,"",674,138,120,42,14,Ink.Paper,true,true);
-            var b=Click(top,IconText(Aim,"Калибровать"),830,138,176,42,delegate{Go(1);},true);
-            AutomationProperties.SetName(b,"Калибровать");
-            var left=Panel(c,0,212,508,356);
+            calibrateHome=Click(top,IconText(Aim,"Калибровать"),830,138,176,42,delegate{Go(1);},true);
+            AutomationProperties.SetName(calibrateHome,"Калибровать");
+            var left=curveCard=Panel(c,0,212,508,356);
             Row(left,"Кривая отклика",24,16,240,32,20,Ink.Paper,true);
             Row(left,"Вход → Выход, %",277,16,205,32,13,Ink.Soft,false,false,TextAlignment.Right);
             curve=Place(left,new Plot(),16,59,469,242);
@@ -49,11 +61,11 @@ namespace Rudder
             Row(left,"Линейная",100,308,119,32,14,Ink.Soft);
             Box(left,263,322.5,25,3,Ink.Hot,2);
             Row(left,"Ваш профиль",298,308,169,32,14,Ink.Soft);
-            var right=Panel(c,524,212,516,356);
+            var right=settingsCard=Panel(c,524,212,516,356);
             Row(right,"Параметры оси",24,16,276,32,20,Ink.Paper,true);
             var reset=Click(right,IconText("M2,9 A8,8 0 1 1 5,16 M2,2 V9 H9","Сбросить",16),380,14,120,36,delegate {
                 Confirm("Сбросить отклик?","Для профиля «"+cfg.Selected.Name+"» будут восстановлены исходные параметры. Калибровка сохранится.","Сбросить",delegate{
-                    cfg.Profiles[cfg.Current]=new Profile{Name=cfg.Selected.Name}; SyncControls();Changed();});
+                    cfg.ResetResponse(); SyncControls();Changed();});
             },false,true);
             reset.FontWeight=FontWeights.Normal;AutomationProperties.SetName(reset,"Сбросить параметры");
             string[] labels={"Мёртвая зона в центре","Мёртвая зона по краям","Кривизна отклика","Сглаживание"};
@@ -91,7 +103,7 @@ namespace Rudder
         }
         void SyncControls()
         {
-            var p=cfg.Selected;
+            var p=cfg.Response;
             loading=true;
             controls[0].Value=p.Dead; controls[1].Value=p.Edge; controls[2].Value=p.Expo; controls[3].Value=p.Smooth;
             reverse.IsChecked=p.Inverted; curve.Shape=p; curve.InvalidateVisual();
@@ -103,7 +115,7 @@ namespace Rudder
             for(int i=0;i<4;i++)
                 values[i].Text=controls[i].Value.ToString(i==2?"+0;−0;0":"0.#")+(i==3?" мс":" %");
             if(loading) return;
-            var p=cfg.Selected;
+            var p=cfg.Response;
             p.Dead=controls[0].Value; p.Edge=controls[1].Value; p.Expo=controls[2].Value;
             p.Smooth=controls[3].Value; p.Inverted=reverse.IsChecked==true;
             Changed();
@@ -112,10 +124,33 @@ namespace Rudder
         {
             if(selected!=0) return;
             var a=reading.Axis; var ok=a!=null;
-            titleAxis.Text=cfg.Axis;
-            percent.Text=ok?Pct(reading.Output):"—";
-            raw.Text=ok?Pct(reading.Input):"—";
-            processed.Text=ok?Pct(reading.Output):"—";
+            var f=reading.Frame;
+            var device=f.Device;
+            bool panel=f.Connected && device!=null && device.Axes.Length==0;
+            art.Visibility=cfg.Stick?Visibility.Collapsed:Visibility.Visible;
+            stickArt.Visibility=cfg.Stick?Visibility.Visible:Visibility.Collapsed;
+            bool lever=cfg.Lever;
+            meter.Lever=curve.Lever=lever;
+            if(cfg.Stick)stickArt.Update(f,cfg.Axis,ok?reading.Input:Double.NaN,lever);
+            axisHeading.Text=panel?"Панель":lever?"Ход рычага":cfg.Stick?"Входная ось":"Ход педалей";
+            ((Border)titleAxis.Parent).Visibility=cfg.Stick?Visibility.Collapsed:Visibility.Visible;
+            homeAxis.Visibility=cfg.Stick && !panel?Visibility.Visible:Visibility.Collapsed;
+            if(cfg.Stick && homeAxesKey!=f.DeviceKey+"|"+cfg.Axis)
+            {
+                homeAxesKey=f.DeviceKey+"|"+cfg.Axis;
+                loading=true;
+                homeAxis.ItemsSource=device==null?f.Axes.Select(v=>v.Id).ToArray():device.Axes;
+                homeAxis.SelectedItem=cfg.Axis;
+                loading=false;
+            }
+            homeAxis.IsEnabled=f.Connected && !panel;
+            calibrateHome.IsEnabled=!panel;
+            curveCard.IsEnabled=settingsCard.IsEnabled=!panel;
+            curveCard.Opacity=settingsCard.Opacity=panel?.4:1;
+            titleAxis.Text=String.IsNullOrEmpty(cfg.Axis)?"—":cfg.Axis;
+            percent.Text=ok?PositionPct(reading.Output,lever):"—";
+            raw.Text=ok?PositionPct(reading.Input,lever):"—";
+            processed.Text=ok?PositionPct(reading.Output,lever):"—";
             BeginDrawing(0,ok,reading.Input,reading.Output,reading.Input);
         }
 
@@ -123,7 +158,7 @@ namespace Rudder
         {
             shade.Children.Clear();
             shade.Visibility=Visibility.Visible;
-            updateButton.IsEnabled=false;
+            deviceButton.IsEnabled=updateButton.IsEnabled=false;
             for(int i=0;i<Children.Count-1;i++) Children[i].IsEnabled=false;
             var p=Panel(shade,(shade.Width-510)/2,(Height-h)/2,510,h);
             AnimateDialog(p);
@@ -132,6 +167,7 @@ namespace Rudder
         internal void Dismiss()
         {
             updateCard=null;
+            motionScan=null;deviceCard=null;
             shade.BeginAnimation(OpacityProperty,null);
             shade.Visibility=Visibility.Collapsed;
             shade.Children.Clear();

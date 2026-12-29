@@ -167,7 +167,7 @@ namespace Rudder
             AutomationProperties.SetName(stack,label);
             return stack;
         }
-        internal const string Logo="M0,2 H40 L36,8 H24 L23,23 20,28 17,23 16,8 H4 Z M6,11 H13 L13.5,15 H9 Z M27,11 H34 L31,15 H26.5 Z";
+        internal const string Logo="M0,0 H10 L18,17 L26,0 H36 L22,28 H14 Z M0,12 H4 L9,22 H5 Z M32,12 H36 L31,22 H27 Z";
         const string Aim="M10,0 L10,5 M10,15 L10,20 M0,10 L5,10 M15,10 L20,10 M18,10 A8,8 0 1 1 2,10 A8,8 0 1 1 18,10 M11,10 A1,1 0 1 1 9,10 A1,1 0 1 1 11,10";
         const string Cross="M10,2 L10,18 M2,10 L18,10";
         const string Pencil="M2,18 L3,13 14,2 Q15,1 16,2 L18,4 Q19,5 18,6 L7,17 Z M12,4 L16,8";
@@ -232,6 +232,7 @@ namespace Rudder
         }
         internal void Go(int index)
         {
+            if(IsPanel && index!=2)index=2;
             if(wizard!=null && selected!=index) { Notice("Сначала завершите или отмените калибровку"); return; }
             int previous=selected;
             selected=index;
@@ -257,16 +258,16 @@ namespace Rudder
         }
         internal void Refresh()
         {
-            bool wasConnected=reading.Frame.Connected;
+            var previous=reading.Frame;
             reading=engine.Last;
+            HandleDevice(previous);
             bool live=reading.Axis!=null;
             bool hid=reading.Frame.Connected;
-            if(wasConnected!=hid && !dirty)noticeUntil=0;
-            ledHalo.Background=Ink.B(hid?"#1C3031":"#292F39");
-            led.Background=Ink.B(hid?Ink.Mint:Ink.Muted);
-            connection.Foreground=Ink.B(hid?Ink.Mint:Ink.Soft);
-            connection.Text=hid?"Педали подключены":reading.Frame.Status;
-            foot.Text=!live?(hid?"Выберите входную ось в разделе «Калибровка»":"Нет сигнала с педалей   ·   Настройки профиля доступны"):
+            if(previous.Connected!=hid && !dirty)noticeUntil=0;
+            RefreshDeviceTitle();
+            UpdateAxisMotion();
+            foot.Text=IsPanel?"USB HID   ·   Кнопочная панель   ·   Проверка кнопок и POV":
+               !live?(hid?"Выберите входную ось в разделе «Калибровка»":"Нет сигнала   ·   Выберите источник в разделе «Устройства»"):
                "USB HID   /   "+reading.Axis.Name+"     ·     "+(engine.Active?"Вывод в игру   ·   "+engine.Status :
                "Штатный ввод   ·   Профиль действует только в приложении");
             if(time.ElapsedMilliseconds>=noticeUntil) {
@@ -274,6 +275,7 @@ namespace Rudder
             }
             if(dirty && time.ElapsedMilliseconds>=saveAt) SaveNow();
             TickUpdates();
+            timeline.Lever=cfg.Lever;
             UpdateHome(); UpdateCalibration(); UpdateDiag();
             if(selected==3 || installer!=null) UpdateGame();
         }
@@ -281,7 +283,7 @@ namespace Rudder
         {
             if(loading) return;
             engine.Configure(cfg);
-            curve.Shape=cfg.Selected; curve.InvalidateVisual();
+            curve.Shape=cfg.Response; curve.InvalidateVisual();
             dirty=true; saveAt=time.ElapsedMilliseconds+350;
             if(selected==3) UpdateGame();
         }

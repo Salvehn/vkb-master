@@ -39,7 +39,7 @@ namespace Rudder
                 throw new Exception(name + " off center, dx=" + dx + ", dy=" + dy);
         }
 
-        public static void Verify(Dashboard dash,int expected=20)
+        public static void Verify(Dashboard dash,int expected=21)
         {
             var boxes = new Dictionary<Button, Rect>();
             int count = 0;
@@ -75,7 +75,7 @@ namespace Rudder
                 }
                 ++count;
             }
-            // Four caption actions, four tabs, two profile actions, calibration,
+            // Five caption actions, four tabs, two profile actions, calibration,
             // reset, and eight signed step controls must all be present.
             if (count != expected) throw new Exception("Expected " + expected + " icons, found " + count);
             Console.WriteLine("PASS {0} centered button glyphs and non-overlapping buttons", count);

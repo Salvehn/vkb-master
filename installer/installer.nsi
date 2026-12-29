@@ -11,7 +11,8 @@ CRCCheck force
 !include "x64.nsh"
 !include "Win\COM.nsh"
 
-!define NAME "T-Rudder Control"
+!define NAME "VKB Master"
+!define LEGACY "T-Rudder Control"
 !define EXE "TRudderControl.exe"
 !define HOME "$LOCALAPPDATA\Programs\TRudderControl"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TRudderControl"
@@ -45,6 +46,9 @@ Var Updating
 Var Staged
 Var StagedUninstaller
 Var MoveFlags
+Var DesktopOptIn
+Var MatchesApp
+Var ExistingLink
 
 !macro Fail message
     MessageBox MB_OK|MB_ICONSTOP "${message}" /SD IDOK
@@ -71,6 +75,7 @@ Var MoveFlags
 Function .onInit
     !insertmacro Initialize
     StrCpy $Updating 0
+    StrCpy $DesktopOptIn 0
     ${GetParameters} $R0
     ${GetOptions} $R0 "/UPDATE" $0
     ${IfNot} ${Errors}
@@ -115,15 +120,80 @@ Function .onInit
     ClearErrors
 FunctionEnd
 
-; Keep any pre-existing shortcut, including desktop links the user replaced.
-!macro AddLink where marker
-    ${IfNot} ${FileExists} "${where}\${NAME}.lnk"
+; Read the saved target without launching the shortcut or resolving it interactively.
+; A user-added argument also makes a shortcut distinct from the installed one.
+!macro CheckLink path
+    StrCpy $MatchesApp 0
+    ${If} ${FileExists} "${path}"
+        !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+        ${If} $0 P<> 0
+            ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+            ${If} $1 P<> 0
+                ${IPersistFile::Load} $1 '("${path}",0).r2'
+                ${If} $2 == 0
+                    ${IShellLink::GetPath} $0 '(.r3,${NSIS_MAX_STRLEN},0,0).r2'
+                    ${If} $2 == 0
+                    ${AndIf} $3 == "$INSTDIR\${EXE}"
+                        ${IShellLink::GetArguments} $0 '(.r3,${NSIS_MAX_STRLEN}).r2'
+                        ${If} $2 == 0
+                        ${AndIf} $3 == ""
+                            StrCpy $MatchesApp 1
+                        ${EndIf}
+                    ${EndIf}
+                ${EndIf}
+                ${IUnknown::Release} $1 ""
+            ${EndIf}
+            ${IUnknown::Release} $0 ""
+        ${EndIf}
+    ${EndIf}
+!macroend
+
+; The old and new names have independent ownership markers. Never transfer an
+; old marker to a pre-existing VKB Master link, even when it opens this app.
+!macro InstallLink where marker create
+    StrCpy $ExistingLink 0
+    ${If} $MoveFlags == 9
+        !insertmacro CheckLink "${where}\${LEGACY}.lnk"
+        ${If} $MatchesApp == 1
+            StrCpy $ExistingLink 1
+            ClearErrors
+            ReadRegDWORD $0 HKCU "${UNKEY}" "${marker}"
+            ${IfNot} ${Errors}
+            ${AndIf} $0 == 1
+                ${If} ${FileExists} "${where}\${NAME}.lnk"
+                    !insertmacro CheckLink "${where}\${NAME}.lnk"
+                    ${If} $MatchesApp == 1
+                        Delete "${where}\${LEGACY}.lnk"
+                    ${EndIf}
+                ${Else}
+                    ; MOVEFILE_WRITE_THROUGH only. Keep the old link if the rename fails.
+                    System::Call 'kernel32::MoveFileExW(w "${where}\${LEGACY}.lnk", w "${where}\${NAME}.lnk", i 8) i.r0'
+                    ${If} $0 != 0
+                        WriteRegDWORD HKCU "${UNKEY}" "Master${marker}" 1
+                    ${EndIf}
+                ${EndIf}
+                ${IfNot} ${FileExists} "${where}\${LEGACY}.lnk"
+                    DeleteRegValue HKCU "${UNKEY}" "${marker}"
+                ${EndIf}
+            ${EndIf}
+        ${Else}
+            DeleteRegValue HKCU "${UNKEY}" "${marker}"
+        ${EndIf}
+    ${Else}
+        ; A new installation cannot own pre-existing links.
+        DeleteRegValue HKCU "${UNKEY}" "${marker}"
+        DeleteRegValue HKCU "${UNKEY}" "Master${marker}"
+    ${EndIf}
+    ${If} ${create} == 1
+    ${AndIf} $ExistingLink == 0
+    ${AndIfNot} ${FileExists} "${where}\${NAME}.lnk"
         ClearErrors
         CreateShortcut "${where}\${NAME}.lnk" "$INSTDIR\${EXE}"
         ${IfNot} ${Errors}
-            WriteRegDWORD HKCU "${UNKEY}" "${marker}" 1
+            WriteRegDWORD HKCU "${UNKEY}" "Master${marker}" 1
         ${EndIf}
     ${EndIf}
+    ClearErrors
 !macroend
 
 Section "${NAME} и ярлык в меню «Пуск»" Main
@@ -169,7 +239,6 @@ Section "${NAME} и ярлык в меню «Пуск»" Main
     ${If} ${Errors}
         !insertmacro Fail "Не удалось зарегистрировать ${NAME} в Windows."
     ${EndIf}
-    !insertmacro AddLink "$SMPROGRAMS" "StartMenuShortcut"
     Goto done
 
     removeBothStages:
@@ -182,10 +251,13 @@ Section "${NAME} и ярлык в меню «Пуск»" Main
 SectionEnd
 
 Section /o "Ярлык на рабочем столе" Desktop
-    !insertmacro AddLink "$DESKTOP" "DesktopShortcut"
+    StrCpy $DesktopOptIn 1
 SectionEnd
 
 Section -Restart
+    ; Silent updates may rename an existing desktop link, never recreate one.
+    !insertmacro InstallLink "$SMPROGRAMS" "StartMenuShortcut" 1
+    !insertmacro InstallLink "$DESKTOP" "DesktopShortcut" $DesktopOptIn
     ${If} $Updating == 1
         ClearErrors
         Exec '"$INSTDIR\${EXE}"'
@@ -204,25 +276,14 @@ Function un.onInit
 FunctionEnd
 
 ; Remove only links created by this installation that still point at its EXE.
-!macro RemoveLink where marker
+!macro RemoveLink where label marker
+    ClearErrors
     ReadRegDWORD $0 HKCU "${UNKEY}" "${marker}"
-    ${If} $0 == 1
-    ${AndIf} ${FileExists} "${where}\${NAME}.lnk"
-        !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
-        ${If} $0 P<> 0
-            ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
-            ${If} $1 P<> 0
-                ${IPersistFile::Load} $1 '("${where}\${NAME}.lnk",0).r2'
-                ${If} $2 == 0
-                    ${IShellLink::GetPath} $0 '(.r3,${NSIS_MAX_STRLEN},0,0).r2'
-                    ${If} $2 == 0
-                    ${AndIf} $3 == "$INSTDIR\${EXE}"
-                        Delete "${where}\${NAME}.lnk"
-                    ${EndIf}
-                ${EndIf}
-                ${IUnknown::Release} $1 ""
-            ${EndIf}
-            ${IUnknown::Release} $0 ""
+    ${IfNot} ${Errors}
+    ${AndIf} $0 == 1
+        !insertmacro CheckLink "${where}\${label}.lnk"
+        ${If} $MatchesApp == 1
+            Delete "${where}\${label}.lnk"
         ${EndIf}
     ${EndIf}
 !macroend
@@ -234,8 +295,10 @@ Section "Uninstall"
     ${If} ${Errors}
         !insertmacro Fail "Закройте ${NAME} и повторите удаление."
     ${EndIf}
-    !insertmacro RemoveLink "$SMPROGRAMS" "StartMenuShortcut"
-    !insertmacro RemoveLink "$DESKTOP" "DesktopShortcut"
+    !insertmacro RemoveLink "$SMPROGRAMS" "${NAME}" "MasterStartMenuShortcut"
+    !insertmacro RemoveLink "$DESKTOP" "${NAME}" "MasterDesktopShortcut"
+    !insertmacro RemoveLink "$SMPROGRAMS" "${LEGACY}" "StartMenuShortcut"
+    !insertmacro RemoveLink "$DESKTOP" "${LEGACY}" "DesktopShortcut"
     Delete "$INSTDIR\Uninstall.exe"
     RMDir "$INSTDIR"
     DeleteRegKey HKCU "${UNKEY}"
